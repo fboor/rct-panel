@@ -14,6 +14,7 @@
 #include "display/Display.h"
 #include "display/Touch.h"
 #include "gui/GuiApp.h"
+#include "net/NetState.h"
 #include "output/Relay.h"
 #include "device/Device.h"
 #include "device/Device.h"
@@ -169,6 +170,10 @@ void loop() {
   if (networkReady) {
     wifiReconnectLoop();
   }
+  // Sampled at 1 Hz (the function gates itself): the RCT driver keeps its
+  // socket between polls and has to drop it when the link goes down and up
+  // between two of them. See src/net/NetState.h.
+  netWatchLink();
 
   // Web interface: exists only in normal operation, next to the portal - never
   // with it, since both want port 80. Started once the link is up, stopped

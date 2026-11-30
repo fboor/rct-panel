@@ -10,6 +10,7 @@
 #define RCT_PANEL_SIM_WIFI_H
 
 #include <errno.h>
+#include <stdlib.h>
 #include <sys/ioctl.h>
 #include <fcntl.h>
 #include <netdb.h>
@@ -38,10 +39,25 @@ struct WiFiClass {
   // The network name the settings page shows. Named for what it is.
   const char *SSID() const { return "simulator"; }
   int32_t RSSI() { return -52; }
-  // The RCT driver asks for the link's state. Here the link is always up, because a
-  // driver that is talking to something has a link - and the simulator's own SIM
-  // driver never asks.
-  wl_status_t status() { return WL_CONNECTED; }
+  // The RCT driver drops its socket when the link state changes, and the
+  // simulator's own SIM driver never asks. Up forever is the normal case; a real
+  // loss is the one state the emulator has to be able to produce, or the drop
+  // path is untested. PANEL_SIM_WIFI_GAP="from:to" (simulated seconds) reports
+  // the link down in that window.
+  wl_status_t status() {
+    const char *gap = getenv("PANEL_SIM_WIFI_GAP");
+    if (gap != nullptr) {
+      unsigned long from = 0;
+      unsigned long to = 0;
+      if (sscanf(gap, "%lu:%lu", &from, &to) == 2) {
+        const unsigned long now = millis() / 1000ul;
+        if (now >= from && now < to) {
+          return WL_DISCONNECTED;
+        }
+      }
+    }
+    return WL_CONNECTED;
+  }
 };
 
 extern WiFiClass WiFi;

@@ -13,15 +13,15 @@
 //      and waits for that exact answer, Tinkerforge has one pending
 //      transaction; at most one request stays at the device, including while
 //      it is silent,
-//    - stop sending windows when one comes back silent. A device that has
-//      stopped answering in a phase does not need the remaining READs repeated
-//      into it,
+//    - retry a window that comes back completely silent once, with the same
+//      OID; only a second silent answer stops the poll. The app keeps an
+//      unanswered parameter queued and asks it again 2 s later,
 //    - never drop the connection because a frame does not match,
-//    - close the socket after the batch, on a failed write, on a dead socket, on
-//      Wi-Fi loss and when the configuration changes. The HA integration opens
-//      one connection per update batch and closes it in a finally block;
-//      Tinkerforge keeps a connection but explicitly shuts it down on teardown.
-//      Both avoid the half-open sockets that used to pile up here.
+//    - keep the socket open between batches, as the app does: one connection,
+//      closed only when it breaks - a failed write, a dead socket, a Wi-Fi
+//      transition, three polls without any answer, or a changed configuration.
+//      A half-open socket cannot pile up that way either, because every drop
+//      is followed by a connect with a bounded timeout.
 //    - the batch is split by cadence. HA's integration (0.14.2) reads 20 OIDs
 //      every 30 s, 36 every 3 min and 13 every hour; the old 31-slot fast group
 //      is now 21 live values at 10 s, 12 day counters and fault words at 30 s,
@@ -40,6 +40,7 @@
 #include "../device/EventTime.h"
 #include "../device/RctDriver.h"
 #include "../device/Rules.h"
+#include "../net/NetState.h"
 #include "RctCrc.h"
 #include "RctEvents.h"
 #include "RctFrame.h"
@@ -68,6 +69,12 @@
 // long; offline reconnects are throttled independently of the poll cadence.
 #define RCT_CONNECT_TIMEOUT_MS 400  // hard ceiling for one frozen frame
 #define RCT_CONNECT_RETRY_MS 5000   // dead host: retry often, stall briefly
+// A device that stops answering does not close the socket, so no IO error
+// arrives and the app's only reason to reconnect never happens. Three polls
+// without a single answer are that case: drop the link, the next poll builds a
+// new one. A poll that lost one window to a quiet phase still counts as an
+// answer, so this does not fire on the device's normal phases.
+#define RCT_SILENT_POLLS_BEFORE_RECONNECT 3
 
 // Longest gap the S0 energy integration bridges. The fast group is polled every
 // RCT_POLL_MS (10 s), so a normal step is 10 s. A much longer one means the
@@ -661,10 +668,11 @@ static void rctDecodeString(const uint8_t *p, size_t n, char *dst) {
 // extra frame and six READs at once. The receiver is reset at each window, so
 // bytes from another client cannot line up with our next READ.
 
-// Every exit from a collection run goes through this: a batch is a transaction,
-// not a permanent lease on the device's single listening socket. HA closes in
-// a finally block, Tinkerforge shuts down and closes on teardown. A close on a
-// link that is already gone is harmless.
+// Drop the link so the next poll opens a new one. Not called after a
+// successful batch any more: the socket stays open between polls, as in the
+// app, which keeps one connection and closes it only when it breaks. It is
+// called when the link is unusable (failed write, closed peer, Wi-Fi
+// transition, three silent polls) and by begin() when the address changes.
 static void rctDropLink() {
   if (s_link != nullptr) {
     s_link->close();
@@ -675,6 +683,34 @@ static void rctDropLink() {
 // through dev; only a driver writes it, and only from the task that
 // also runs LVGL - which is why this is a reference and not a copy.
 static DeviceState &dev = deviceStateMutable();
+
+// A Wi-Fi transition invalidates the socket even when lwIP still calls it
+// connected: the interface went down and up, or the local address changed
+// while it was away. The app closes its socket on the first IO error; on the
+// ESP32 the Wi-Fi state is the earlier and more reliable signal. The counter
+// is bumped outside this file too (main.cpp samples at 1 Hz), so a drop that
+// happened between two polls is seen here as well. The first sample after boot
+// counts as a transition and closes a link that does not exist.
+static uint32_t s_wifiGeneration = 0;
+static void rctWatchWifi() {
+  netWatchLink(true);
+  const uint32_t generation = netLinkGeneration();
+  if (generation == s_wifiGeneration) {
+    return;
+  }
+  s_wifiGeneration = generation;
+  if (WiFi.status() != WL_CONNECTED) {
+    Serial.println(F("RCT: WLAN getrennt, Verbindung verworfen"));
+  }
+  // Both directions drop the socket: after a reconnect the link is a different
+  // network to the one the socket was opened on.
+  rctDropLink();
+  dev.connected = false;
+}
+
+// Polls in a row that ended without a single answer. See
+// RCT_SILENT_POLLS_BEFORE_RECONNECT.
+static uint8_t s_silentPolls = 0;
 
 // One-time note when the current sign had to be flipped, so the reconciliation
 // is visible in the log instead of being a silent guess.
@@ -750,6 +786,7 @@ static void rctConsumeFrame(uint8_t command, uint32_t respOid,
 // DeviceDriver::poll(); the file-static state stays file-static, because there
 // is exactly one RCT per panel.
 static void rctPollBody(uint32_t budgetMs) {
+  rctWatchWifi();
   const uint32_t pollStartMs = millis();
   uint32_t connectMs = 0;
   uint32_t sendMs = 0;
@@ -874,8 +911,10 @@ static void rctPollBody(uint32_t budgetMs) {
   // Send one READ, read its answer, then send the next. HA waits for that exact
   // answer and Tinkerforge allows one pending transaction; with other clients
   // active on the bus, one is the only request count that cannot pile up at the
-  // device. A READ that comes back silent stops the poll: the device is in one
-  // of its quiet phases and the remaining READs would only be repeated into it.
+  // device. A READ that comes back silent is asked once more - the same OID,
+  // nothing new - and only a second silent answer stops the poll: the device is
+  // in one of its quiet phases and the remaining READs would only be repeated
+  // into it.
   diagPhase("rct.poll");
   uint64_t freshMask = 0;    // fast slots answered this poll
   uint64_t answeredMask = 0; // every tracked slot answered here
@@ -901,6 +940,7 @@ static void rctPollBody(uint32_t budgetMs) {
   while (nextSlot < dueCount && !linkDead &&
          (int32_t)(millis() - deadline) < 0) {
     uint64_t windowMask = 0;
+    const int windowStartSlot = nextSlot;
     const uint32_t writeStart = millis();
     int sentHere = 0;
     while (nextSlot < dueCount && sentHere < RCT_READ_WINDOW) {
@@ -923,10 +963,38 @@ static void rctPollBody(uint32_t budgetMs) {
 
     // Late answers to an earlier window already count: the mask is compared
     // against everything decoded so far, not against this window alone.
-    const bool complete = (answeredMask & windowMask) == windowMask;
+    bool complete = (answeredMask & windowMask) == windowMask;
     uint32_t windowRxMs = 0;
     int framesHere = 0;
-    if (!complete) {
+    // One repeat for a window that came back without a single frame. The app
+    // does the same: an unanswered parameter stays in its queue and is asked
+    // again 2 s later. Only a window silent twice ends the poll - a single
+    // dropped READ used to cost the whole batch.
+    for (int attempt = 0; attempt < 2 && !complete && !linkDead; attempt++) {
+      if (attempt > 0) {
+        if ((int32_t)(millis() - deadline) >= 0) {
+          break;
+        }
+        const uint32_t resendStart = millis();
+        bool resent = true;
+        for (int i = 0; i < sentHere; i++) {
+          if (!rctSendRead(rctOids[dueSlots[windowStartSlot + i]])) {
+            resent = false;
+            break;
+          }
+        }
+        sendMs += millis() - resendStart;
+        if (!resent) {
+          Serial.println(F("RCT: Wiederholung nicht gesendet, Verbindung "
+                           "verworfen"));
+          rctDropLink();
+          dev.connected = false;
+          linkDead = true;
+          break;
+        }
+        Serial.printf("RCT: Fenster %u/%u ohne Antwort, %d READs wiederholt\n",
+                      windows, windowTotal, sentHere);
+      }
       rctResetRxClock();
       const uint32_t rxStart = millis();
       while ((answeredMask & windowMask) != windowMask &&
@@ -957,9 +1025,10 @@ static void rctPollBody(uint32_t budgetMs) {
         // A bad checksum is the next iteration's problem; the stream state was
         // reset by rctReceiveFrame.
       }
-      windowRxMs = millis() - rxStart;
-      receiveMs += windowRxMs;
+      windowRxMs += millis() - rxStart;
+      complete = (answeredMask & windowMask) == windowMask;
     }
+    receiveMs += windowRxMs;
     if (linkDead) {
       break;
     }
@@ -979,13 +1048,14 @@ static void rctPollBody(uint32_t budgetMs) {
   // reliably, so both frames go out together, which is also the order the app
   // sends them (ClientThread.v then a plain read).
   //
-  // It gets its own receive phase after the value windows. Sending it up front
-  // would put its 0.36 s pause inside a 150 ms quiet window and the table would
-  // be lost when the link closes; a silent poll leaves the request queued for
-  // the next one. The same pair goes out again for the same press when the
-  // window closed without an answer - see the end of this function and
-  // RCT_EVENT_MAX_ASKS. Each ask carries a fresh timestamp, so a late answer
-  // to an earlier ask and the answer to this one cover overlapping windows.
+  // It gets its own receive phase after the value windows: its answer is a
+  // multi-kB long frame 0.36 s later, and RCT_EVENT_WAIT_MS (2 s) is longer
+  // than a value window may hold the poll open. A silent poll leaves the
+  // request queued for the next one. The same pair goes out again for the same
+  // press when the window closed without an answer - see the end of this
+  // function and RCT_EVENT_MAX_ASKS. Each ask carries a fresh timestamp, so a
+  // late answer to an earlier ask and the answer to this one cover overlapping
+  // windows.
   //
   // A request that cannot be sent is dropped, not kept: the device was
   // unreachable, and an answer to it would arrive when nobody is waiting for
@@ -1065,6 +1135,22 @@ static void rctPollBody(uint32_t budgetMs) {
                 (unsigned)freshCount, (unsigned)fastCount,
                 (unsigned)windows, (unsigned)windowTotal,
                 silentWindows ? " (silent)" : "");
+
+  // No answer at all, three polls in a row: the socket is still "connected" but
+  // unusable (the peer rebooted without a FIN, or a NAT entry expired). The app
+  // closes on the first IO exception; TCP raises none for a peer that only
+  // stops talking, so this is the equivalent event. A poll that answered
+  // anything resets the count.
+  if (answeredCount == 0) {
+    if (++s_silentPolls >= RCT_SILENT_POLLS_BEFORE_RECONNECT) {
+      s_silentPolls = 0;
+      Serial.println(F("RCT: drei Zyklen ohne Antwort, Verbindung verworfen"));
+      rctDropLink();
+      dev.connected = false;
+    }
+  } else {
+    s_silentPolls = 0;
+  }
 
   // End of the window, whatever came of it: a pending request that timed out
   // must not widen the next poll's window.
@@ -1313,10 +1399,11 @@ static void rctPollBody(uint32_t budgetMs) {
                 // gap means the counter is not what its name says.
                 dev.extEnergyWh / 1000.0f, freshCount, fastCount);
 
-  // A batch is done. Close it even when it succeeded: the next poll reconnects
-  // with plain READs. The device never sees two of our sessions, and a
-  // half-open session cannot survive a Wi-Fi or configuration change.
-  rctDropLink();
+  // The socket stays open between batches, as in the app. connect() is the one
+  // blocking lwIP call the yield hook cannot reach, so a session that is still
+  // good must not be paid for again every 10 s. The exits above already drop a
+  // link that is unusable, rctWatchWifi() drops it on a Wi-Fi transition, and
+  // begin() drops it when the address changes.
 }
 
 // One entry point for the guard. The body has many exits - a failed write, a
