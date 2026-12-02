@@ -1,12 +1,12 @@
 # rct-panel
 
-> **Not affiliated with RCT Power GmbH.** Independent project, no connection to,
+> *Not affiliated with RCT Power GmbH.* Independent project, no connection to,
 > endorsement by or support from RCT Power GmbH.
 
-This idea of this energy status panel for **RCT Power** inverters is to
+This idea of this energy status panel for *RCT Power* inverters is to
 bring the functionality of the manufacturers portal to your home. 
-It runs on cheap and low power hardware: A **Guition ESP32-S3 4848S040**
-or **Waveshare ESP32-S3-Touch-LCD-7** display. It displays energy flow and status 
+It runs on cheap and low power hardware: A *Guition ESP32-S3 4848S040*
+or *Waveshare ESP32-S3-Touch-LCD-7* display. It displays energy flow and status 
 information and stores data to SD card, and a offers a web interface in the local
 network. Basically its a small local version of the portal application.
 
