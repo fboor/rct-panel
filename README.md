@@ -3,7 +3,9 @@
 > **Not affiliated with RCT Power GmbH.** Independent project, no connection to,
 > endorsement by or support from RCT Power GmbH.
 
-Energy status panel for a **RCT Power** inverter, on a **Guition ESP32-S3 4848S040**
+This idea of this energy status panel for **RCT Power** inverters is to
+bring the functionality of the manufacturers portal to your home. 
+It runs on cheap and low power hardware: A **Guition ESP32-S3 4848S040**
 or **Waveshare ESP32-S3-Touch-LCD-7** display. It displays energy flow and status 
 information and stores data to SD card, and a offers a web interface in the local
 network. Basically its a small local version of the portal application.
@@ -66,7 +68,7 @@ pio run -e esp32-s3 -t upload --upload-port /dev/ttyACM0
 `/dev/ttyACM0` is the panel's own USB-C port; a USB-TTL adapter on the UART
 pins appears as `/dev/ttyUSB0` and flashes just as well.
 
-| Command | What it does |
+| Command | Purpose |
 |---|---|
 | `pio run -e esp32-s3` | build the German firmware into `.pio/build/esp32-s3/` |
 | `pio run -e esp32-s3 -t upload` | build and flash it (`--upload-port` if several boards are attached) |
@@ -76,7 +78,7 @@ pins appears as `/dev/ttyUSB0` and flashes just as well.
 | `pio device monitor` | serial console, 115200 baud |
 | `tools/run_host_tests.sh` | the host tests — no panel, no card, no inverter |
 
-First boot: 
+Initial setup: 
 While the panel has no network yet, it serves the access point
 **RCT-Panel**. Connect to it and open `http://192.168.4.1` to enter the Wi-Fi
 credentials and the address of the inverter (`device_host`, `device_port`,
@@ -85,6 +87,10 @@ interface; `docs/hardware.md` has the pin map, the boot log and the quirks of
 the board.
 
 ## Documentation
+
+A short article about the project can be found
+[here](https://www.kernelconcepts.de/ein-portal-heim-holen-effizient-mit-ai/)
+(German).
 
 | File | For whom |
 |---|---|
