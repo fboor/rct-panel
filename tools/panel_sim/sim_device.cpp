@@ -231,6 +231,13 @@ class SimDriver : public DeviceDriver {
     s.gridExchangeW = s.caps.gridMeter ? -rest : 0.0f;
     s.batA = (s.batV > 1.0f) ? (s.batW / s.batV) : 0.0f;
     s.batV = m_simBatV - 0.01f * akku / 100.0f;  // rises while charging, sags under load
+    // The two battery state words the service page decodes. The older one stays
+    // empty: it stopped naming normal balancing on current BMS versions, which
+    // is the case the service page has to get right. The newer one names it
+    // (bit 8) and does so for part of every charge, so that state can be seen.
+    s.batteryStatus = 0;
+    s.batteryStatus2 =
+        (akku < -1.0f && (millis() / 1000u) % 600u < 180u) ? (1u << 8) : 0u;
 
     // State of charge follows the power, and stops at the ends rather than running
     // past them - a battery past 100 % is the kind of thing a reader notices.

@@ -36,6 +36,7 @@
 #include <time.h>
 
 #include "../Diag.h"
+#include "../device/BatteryStatus.h"
 #include "../device/Device.h"
 #include "../device/EventTime.h"
 #include "../device/RctDriver.h"
@@ -488,11 +489,12 @@ enum RCT_SLOT {
   RCT_SLOT_EXTDAYP,  // energy.e_ext_day          external day, unsummed [Wh]
   RCT_SLOT_EXTMONP,  // energy.e_ext_month        external month, unsummed [Wh]
   // Service page (fast group): battery status + fault bitfields.
-  RCT_SLOT_BATSTATUS, // battery.bat_status      status bitfield (INT32)
-  RCT_SLOT_FLT0,      // fault[0].flt            fault bits  0-31 (UINT32)
-  RCT_SLOT_FLT1,      // fault[1].flt            fault bits 32-63 (UINT32)
-  RCT_SLOT_FLT2,      // fault[2].flt            fault bits 64-95 (UINT32)
-  RCT_SLOT_FLT3,      // fault[3].flt            fault bits 96-127 (UINT32)
+  RCT_SLOT_BATSTATUS,  // battery.bat_status      status bitfield (INT32)
+  RCT_SLOT_FLT0,       // fault[0].flt            fault bits  0-31 (UINT32)
+  RCT_SLOT_FLT1,       // fault[1].flt            fault bits 32-63 (UINT32)
+  RCT_SLOT_FLT2,       // fault[2].flt            fault bits 64-95 (UINT32)
+  RCT_SLOT_FLT3,       // fault[3].flt            fault bits 96-127 (UINT32)
+  RCT_SLOT_BATSTATUS2, // battery.status2         extra status bitfield (INT32)
   // Device info group: name / software version / temperatures / calibration
   // date / cycles / SOH / island flag. RCT_SLOT_DEVNAME also marks the
   // boundary between the fast and the info poll groups.
@@ -561,6 +563,7 @@ static const uint32_t rctOids[RCT_NUM_SLOTS] = {
     0x234B4736, // fault[1].flt  fault bits 32-63 (UINT32)
     0x3B7FCD47, // fault[2].flt  fault bits 64-95 (UINT32)
     0x7F813D73, // fault[3].flt  fault bits 96-127 (UINT32)
+    0x0DE3D20D, // battery extra status bitfield battery.status2 (INT32)
     0xEBC62737, // device name (string)
     0xDDD1C2D0, // control software version (string)
     0xC24E85D0, // core temperature (°C)
@@ -605,7 +608,7 @@ static RctPollGroup rctGroupOf(int slot) {
   }
   if (slot == RCT_SLOT_EFEED || slot == RCT_SLOT_ELOAD ||
       (slot >= RCT_SLOT_DC0 && slot <= RCT_SLOT_EGRIDLOADDAY) ||
-      (slot >= RCT_SLOT_BATSTATUS && slot <= RCT_SLOT_FLT3)) {
+      (slot >= RCT_SLOT_BATSTATUS && slot <= RCT_SLOT_BATSTATUS2)) {
     return RCT_GROUP_MEDIUM;
   }
   return RCT_GROUP_SLOW;
@@ -627,7 +630,7 @@ enum RCT_DTYPE : uint8_t { RCT_DT_FLOAT = 0, RCT_DT_INT, RCT_DT_STRING };
 static uint8_t rctTypeOf(int slot) {
   // Non-float fast-group slots: battery status + fault bitfields decode as
   // raw integers (exact 32-bit values; float would lose bits above 2^24).
-  if (slot >= RCT_SLOT_BATSTATUS && slot <= RCT_SLOT_FLT3) {
+  if (slot >= RCT_SLOT_BATSTATUS && slot <= RCT_SLOT_BATSTATUS2) {
     return RCT_DT_INT;
   }
   if (slot < RCT_SLOT_DEVNAME) {
@@ -1256,8 +1259,28 @@ static void rctPollBody(uint32_t budgetMs) {
   dev.batV = voltage;
   dev.batW = power;
 
-  // Service page data (raw, exact values).
+  // Service page data (raw, exact values). Both status words are kept: the
+  // first one stopped naming balancing on newer BMS versions, the second one
+  // still does (python-rctclient issue 39).
   dev.batteryStatus = rctRaw[RCT_SLOT_BATSTATUS];
+  dev.batteryStatus2 = rctRaw[RCT_SLOT_BATSTATUS2];
+  // The decoded state once per change. A report of "the page shows the wrong
+  // state" can then be checked against the log - with both raw words next to
+  // it, which is the half the display has no room for.
+  static uint32_t s_lastBatStatus = ~0u;
+  static uint32_t s_lastBatStatus2 = ~0u;
+  if (dev.batteryStatus != s_lastBatStatus ||
+      dev.batteryStatus2 != s_lastBatStatus2) {
+    s_lastBatStatus = dev.batteryStatus;
+    s_lastBatStatus2 = dev.batteryStatus2;
+    char state[40];
+    batstatus::decode(dev.batteryStatus, dev.batteryStatus2, dev.batW, state,
+                      sizeof(state));
+    Serial.printf("RCT: Batteriezustand \"%s\" (bat_status 0x%08X, "
+                  "status2 0x%08X)\n",
+                  state, (unsigned)dev.batteryStatus,
+                  (unsigned)dev.batteryStatus2);
+  }
   for (int k = 0; k < 4; k++) {
     dev.faultBits[k] = rctRaw[RCT_SLOT_FLT0 + k];
   }
@@ -1357,19 +1380,22 @@ static void rctPollBody(uint32_t budgetMs) {
   // One-time bring-up log once the whole info group has answered.
   if (!s_infoLogged && (s_seenMask & infoSlotsMask) == infoSlotsMask) {
     s_infoLogged = true;
-    // The raw island and bat_status values are printed alongside the decoded
-    // ones: both are polarity questions that only the real device can settle,
-    // and the decode is only trustworthy if the raw value is visible next to it.
+    // The raw island and battery status values are printed alongside the
+    // decoded ones: both are polarity questions that only the real device can
+    // settle, and the decode is only trustworthy if the raw value is visible
+    // next to it. Both status words are printed, because they disagree.
     Serial.printf("RCT info: \"%s\" | SW %s | core %.1f C | bat %.1f C | "
                   "heat %.1f C | calib %lu | cycles %.0f | SOH %.1f %% | "
-                  "island %u (raw 0x%08X) | bat_status 0x%08X\n",
+                  "island %u (raw 0x%08X) | bat_status 0x%08X | "
+                  "status2 0x%08X\n",
                   dev.deviceName, dev.firmwareVersion,
                   dev.coreTemp, dev.batteryTemp,
                   dev.heatSinkTemp,
                   (unsigned long)dev.nextCalibTs, dev.batteryCycles,
                   dev.batterySoh, (unsigned)dev.islandMode,
                   (unsigned)rctRaw[RCT_SLOT_ISLAND],
-                  (unsigned)dev.batteryStatus);
+                  (unsigned)dev.batteryStatus,
+                  (unsigned)dev.batteryStatus2);
   }
 
   Serial.printf("RCT: grid %.0f/%.0f/%.0f (sum %.0f) W | load %.0f/%.0f/%.0f W"

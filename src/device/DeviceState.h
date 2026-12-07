@@ -93,7 +93,8 @@ struct DeviceState {
   float batW;        // [W], positive = discharging
   float batV;        // [V]
   float batA;        // [A], positive = discharging
-  uint32_t batteryStatus; // status bitfield
+  uint32_t batteryStatus;  // battery.bat_status bitfield (0x70A2AF4F)
+  uint32_t batteryStatus2; // battery.status2 bitfield (0x0DE3D20D), richer on newer BMS
   float batteryTemp; // battery temperature [°C]
   float batteryCycles; // charge/discharge cycles
   float batterySoh;  // state of health [%]

@@ -63,6 +63,7 @@
 #include "../i18n/Lang.h"
 #include "../output/Relay.h"
 #include "../device/Device.h"
+#include "../device/BatteryStatus.h"
 #include "../device/Rules.h"
 #include "../storage/sdlog.h"
 #include "../web/WebServer.h"
@@ -1881,65 +1882,6 @@ static void pageBuildDevice(AppPage *p) {
 // the decoded inverter faults.
 // ---------------------------------------------------------------------------
 
-// battery.bat_status (OID 0x70A2AF4F) decode.
-//
-// A gesetztes Bit bedeutet den Zustand, ein leeres Register ist der normale
-// Leerlauf. Die verbreitete rctclient-Zeile "if (value & 1032 == 0) =>
-// calibration" liest das genau verkehrt herum und meldet bei v == 0
-// "Kalibrierung laeuft" plus "Balancing laeuft" - auf echter Hardware also bei
-// jedem unauffaelligen Geraet. Die Bitbelegung ist durch Beobachtung am
-// Geraet belegt (HA-Integration Issue #264, python-rctclient Issue #39):
-//
-//   Bit 3  /     8 = Kalibrierung, Ladephase   (SOC-Ziel 100 %)
-//   Bit 10 /  1024 = Kalibrierung, Entladephase (SOC-Ziel 0 %)
-//   Bit 11 /  2048 = Balancing der Batteriezellen
-//   Bit 9  /   512 = Unterspannung / leer
-//   alle anderen = undokumentiert
-//
-// Laden/Entladen steht in diesem Register nicht zuverlaessig; dafuer wird das
-// Vorzeichen der Batterieleistung verwendet (positiv = Ladung), das unabhaengig
-// davon ist und ohnehin schon angezeigt wird.
-static void serviceBatteryDecode(uint32_t v, float batPower, char *out,
-                                 size_t n) {
-  char state[40] = "";
-  bool namesPhase = false; // Zustand nennt die Lade-/Entladerichtung selbst
-  if (v == 0) {
-    strlcpy(state, tr(T_D_ST_READY), sizeof(state));
-  } else if (v & (1u << 3)) {
-    strlcpy(state, tr(T_D_ST_CALCHARGE), sizeof(state));
-    namesPhase = true;
-  } else if (v & (1u << 10)) {
-    strlcpy(state, tr(T_D_ST_CALDISCHARGE), sizeof(state));
-    namesPhase = true;
-  } else if (v & (1u << 11)) {
-    strlcpy(state, tr(T_D_ST_BALANCING), sizeof(state));
-  } else if (v & (1u << 9)) {
-    strlcpy(state, tr(T_D_ST_UNDERVOLT), sizeof(state));
-  } else if (v & 1u) {
-    strlcpy(state, tr(T_D_ST_OFF), sizeof(state));
-  } else {
-    // Unbekannte Bits: nicht raten, der Rohwert steht darunter.
-    snprintf(state, sizeof(state), tr(T_D_ST_RAW), (unsigned long)v);
-  }
-  // Zusatz, der unabhaengig vom Register gilt. Mehrere Zustaende koennen
-  // gleichzeitig gesetzt sein, deshalb werden sie verknuepft statt als else-if.
-  if (v & (1u << 11) && !(v & ((1u << 3) | (1u << 10)))) {
-    strncat(state, tr(T_D_ST_BALPLUS), sizeof(state) - strlen(state) - 1);
-  }
-  // Lade-/Entladerichtung aus der Leistung. Entfaellt, wenn der Zustand sie
-  // bereits nennt - "Kalibrierung (Entladephase) (entlaedt)" waere doppelt.
-  // p_acc_lp is positive while discharging (measured), so the comparison is
-  // the other way round than one would guess from the register name.
-  if (!namesPhase) {
-    if (batPower > 50.0f) {
-      strncat(state, tr(T_D_ST_DISCHARGING), sizeof(state) - strlen(state) - 1);
-    } else if (batPower < -50.0f) {
-      strncat(state, tr(T_D_ST_CHARGING), sizeof(state) - strlen(state) - 1);
-    }
-  }
-  strlcpy(out, state, n);
-}
-
 // Fault descriptions from rctclient "Faults": the index is the bit number in
 // fault[0..3].flt (bit n -> "F<n>"). The 128 texts live in src/i18n, one per
 // bit, as T_FAULT_0 + n - so the wording is a table entry like every other text
@@ -2424,7 +2366,7 @@ static void pageBuildService(AppPage *p) {
   lv_obj_set_style_text_color(bl, FLOW_WHITE, 0);
   lv_obj_center(bl);
 
-  // --- Battery status (decoded from battery.bat_status) ---
+  // --- Battery status (decoded from bat_status + status2) ---
   sectionHead(tr(T_D_SV_HEAD_BAT), 36);
   // Value deliberately one step smaller than the section title, so the decoded
   // state reads as data under a heading rather than competing with it. The raw
@@ -3641,9 +3583,15 @@ static void refreshCb(lv_timer_t *t) {
       // it is the register a support question can be asked about - and a
       // second line for it would have to be matched up by eye.
       char tmp[64];
-      serviceBatteryDecode(s.batteryStatus, s.batW, tmp, sizeof(tmp));
+      batstatus::decode(s.batteryStatus, s.batteryStatus2, s.batW, tmp,
+                        sizeof(tmp));
+      // The raw value shown is the one that decided the state: the newer word
+      // when it answered, the older one otherwise. A device that does not
+      // report status2 therefore reads exactly as it did before.
+      const uint32_t raw =
+          s.batteryStatus2 ? s.batteryStatus2 : s.batteryStatus;
       setText(sv.labels[SV_BAT_STATUS], "%s (0x%08lX)", tmp,
-              (unsigned long)s.batteryStatus);
+              (unsigned long)raw);
     }
 
     if (!s.haveData) {

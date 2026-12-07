@@ -316,8 +316,9 @@ const char *const kLang[T_COUNT] = {
     "Balancing",                    // T_D_ST_BALANCING
     "Unterspannung",                // T_D_ST_UNDERVOLT
     "Getrennt",                     // T_D_ST_OFF
+    "Verbinde",                     // T_D_ST_CONNECTING
     "Status %lu",                   // T_D_ST_RAW
-    " + Balancing",                 // T_D_ST_BALPLUS
+    "Balancing nötig",              // T_D_ST_BALREQ
     "  (entlaedt)",                 // T_D_ST_DISCHARGING
     "  (laedt)",                    // T_D_ST_CHARGING
 
