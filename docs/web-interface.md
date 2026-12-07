@@ -385,6 +385,21 @@ directly — the same number the panel shows under its chart.
 * The pages were looked at in a browser against both column formats at 360 px and
   1024 px width, in both language versions.
 
+### The event log page (`/ereignisse`)
+
+The device's own record, newest first, three columns: time, event, duration.
+
+- The panel asks for it **once an hour** and on the button. The page shows the
+  last decoded table, including one another client asked for.
+- Every decoded table is also written to `/logs/<device>-YYYYMM-evt.csv`
+  (see `docs/sd-history.md`), each entry once.
+- The type is a fault-bit number, so the 128 texts of the display name every
+  entry; three types above the bits exist only in this table. The two raw words
+  stand under the name, not in a fourth column, because four columns do not fit
+  a phone at 360 px.
+- A press reloads twice (13 s and 20 s later): the device skips asks, and the
+  first ask goes out with the next poll.
+
 ## Data from the SD card: stream instead of file in RAM
 
 The card belongs to the worker from `src/storage/sdlog.cpp`; the web server never

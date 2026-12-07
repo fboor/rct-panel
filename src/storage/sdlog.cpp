@@ -32,6 +32,7 @@
 #include "../board/BoardPins.h"
 #include "../board/Ch422G.h"
 #include "../device/Device.h"
+#include "../device/EventTime.h"
 #include "../NumFmt.h"
 #include "../i18n/Lang.h"
 #include <SPI.h>
@@ -45,6 +46,7 @@
 
 #include "storage/RowQueue.h"
 #include "board/BoardPins.h"
+#include "storage/EventFile.h"
 
 namespace {
 
@@ -116,6 +118,41 @@ constexpr int kHistMaxRows = 288;     // 288 * 5 min = 24 h (matches GuiApp)
 constexpr uint32_t kQueueRetryMs = 5000; // retry parked rows from sdTick()
 constexpr uint32_t kProbeMs = 5000;      // ask SD.cardSize() for card presence
 
+// --------------------------------------------------------------------------
+// Device event log (sdLogEvents)
+//
+// The driver offers its newest table - 40 entries at most - when an answer
+// arrives. The worker gets its own copy so a second answer (another client's
+// ask) can arrive while the card is written. Entries are filed by their own
+// month, and the newest keys of a month file are remembered in RAM so an entry
+// is written once even across a reboot. Only the newest 48 keys are kept: the
+// device never offers anything outside its newest 40, so an entry that can
+// come back is always among the newest keys of its file.
+// --------------------------------------------------------------------------
+constexpr int kEventCap = DeviceState::kEventMax;
+static DeviceState::DeviceEvent s_eventIn[kEventCap];
+static int s_eventInCount = 0;
+static DeviceState::DeviceEvent s_eventWork[kEventCap];
+static int s_eventWorkCount = 0;
+
+// One line of an event file. The time column is for a human reading the file
+// (and the spreadsheet), the five numbers after it are the entry itself - they
+// are the dedupe key and the raw record. The format lives in
+// storage/EventFile.h, together with its reader.
+constexpr size_t kEventLineCap = eventfile::kLineCap;
+constexpr int kEventKeysPerFile = eventfile::kKeysPerFile;
+
+struct EventMonthKeys {
+  char month[8]; // "YYYYMM", empty when the slot is unused
+  int count;
+  uint32_t usedAt; // LRU between the two slots
+  DeviceState::DeviceEvent keys[kEventKeysPerFile];
+};
+// Current and previous month cover every entry the device can offer twice: an
+// entry is only re-sent while it is among the device's newest 40, so the older
+// file can not be more than one month behind.
+static EventMonthKeys s_eventMonths[2];
+
 // The ring itself (storage/RowQueue.h) is unit-tested on the build machine.
 rowq::Slot s_queueSlots[kQueueCapNoPsram]; // always there, the no-PSRAM fallback
 rowq::Queue s_queue;
@@ -131,7 +168,7 @@ void buildStatus(); // defined below, called by queueFlush()
 // a row, read the history, report status - and never waits for them.
 // --------------------------------------------------------------------------
 enum SdReqType : uint8_t { SDREQ_LOG, SDREQ_HISTORY, SDREQ_SHOT, SDREQ_STREAM,
-                          SDREQ_LIST };
+                          SDREQ_LIST, SDREQ_EVENTS };
 
 struct SdReq {
   uint8_t type;
@@ -371,7 +408,7 @@ static bool tryMount(uint32_t hz, float *kbsOut, bool *probeOkOut) {
   // mkdir() reports false for a directory that is already there, so ask first -
   // that is also where the old "cannot create /hist" on every normal mount came
   // from.
-  static const char *ordner[] = {"/hist", "/shot"};
+  static const char *ordner[] = {"/hist", "/shot", "/logs"};
   for (size_t i = 0; i < sizeof(ordner) / sizeof(ordner[0]); i++) {
     if (SD.exists(ordner[i])) {
       continue;
@@ -462,14 +499,127 @@ int appendRow(const char *path, const char *line) {
   return got >= want ? (freshFile ? 1 : 0) : -1;
 }
 
-// The card as a sink for rowq::Queue::flushGrouped() - the only place in the
-// project that writes a parked row, so the ordering and the month split live
-// in the tested header and this stays a thin adapter.
-//
-// Consecutive rows of one file share a single open: after a 24 h outage that is
-// 1 open instead of 288, which matters because each open is a directory lookup
-// plus a sector read on a card that runs at 4 MHz.
+// Append one event line. Same contract as appendRow(), but the fresh-file
+// header is the event one and the column-count check for the 23-column history
+// file does not apply here.
+int appendEventRow(const char *path, const char *line) {
+  File f = SD.open(path, FILE_APPEND);
+  if (!f) {
+    return -1;
+  }
+  const bool freshFile = (f.size() == 0);
+  if (freshFile) {
+    f.println(eventfile::kHeader);
+  }
+  const size_t want = strlen(line) + 2; // trailing "\r\n"
+  const size_t got = f.println(line);
+  f.flush();
+  f.close();
+  return got >= want ? (freshFile ? 1 : 0) : -1;
+}
+
+void eventKeyAdd(EventMonthKeys &m, const DeviceState::DeviceEvent &e) {
+  if (m.count == kEventKeysPerFile) {
+    memmove(&m.keys[0], &m.keys[1],
+            sizeof(m.keys[0]) * (kEventKeysPerFile - 1));
+    m.count--;
+  }
+  m.keys[m.count++] = e;
+}
+
+// Read the newest keys of a month file once. A forward scan with a rolling
+// block, the same shape as scanFile() below; the file is small (one line per
+// event) and the read is bounded to what could hold kEventKeysPerFile lines.
+void eventKeysLoad(EventMonthKeys &m) {
+  char path[kPathCap];
+  snprintf(path, sizeof(path), "/logs/%s-%s-evt.csv", sdLogPrefix(), m.month);
+  File f = SD.open(path, FILE_READ);
+  if (!f) {
+    return;
+  }
+  const size_t want = (size_t)kEventKeysPerFile * kEventLineCap * 2;
+  const size_t size = f.size();
+  const size_t from = size > want ? size - want : 0;
+  f.seek(from);
+
+  static char block[4096];
+  size_t carry = 0;
+  bool atBoundary = from == 0;
+  for (;;) {
+    const size_t got = f.read((uint8_t *)block + carry, sizeof(block) - carry);
+    if (got == 0) {
+      break;
+    }
+    const size_t avail = carry + got;
+    size_t lineStart = 0;
+    if (!atBoundary) {
+      // We started in the middle of a line; drop its remains.
+      while (lineStart < avail && block[lineStart] != '\n') {
+        lineStart++;
+      }
+      if (lineStart >= avail) {
+        break;
+      }
+      lineStart++;
+      atBoundary = true;
+    }
+    while (lineStart < avail) {
+      const char *nl =
+          (const char *)memchr(block + lineStart, '\n', avail - lineStart);
+      if (nl == nullptr) {
+        break;
+      }
+      const size_t lineEnd = (size_t)(nl - block);
+      const char save = block[lineEnd];
+      block[lineEnd] = '\0';
+      DeviceState::DeviceEvent e;
+      if (eventfile::parse(block + lineStart, &e)) {
+        eventKeyAdd(m, e);
+      }
+      block[lineEnd] = save;
+      lineStart = lineEnd + 1;
+    }
+    carry = avail - lineStart;
+    if (carry == 0) {
+      continue;
+    }
+    memmove(block, block + lineStart, carry);
+  }
+  f.close();
+}
+
+// The key store for one month file, loaded on first use and reused after that.
+EventMonthKeys *eventKeysFor(const char *month) {
+  EventMonthKeys *freeSlot = nullptr;
+  EventMonthKeys *lru = &s_eventMonths[0];
+  for (EventMonthKeys &m : s_eventMonths) {
+    if (m.month[0] != '\0' && strcmp(m.month, month) == 0) {
+      m.usedAt = millis();
+      return &m;
+    }
+    if (m.month[0] == '\0' && freeSlot == nullptr) {
+      freeSlot = &m;
+    }
+    if ((int32_t)(m.usedAt - lru->usedAt) < 0) {
+      lru = &m;
+    }
+  }
+  EventMonthKeys *m = freeSlot != nullptr ? freeSlot : lru;
+  memset(m, 0, sizeof(*m));
+  strlcpy(m->month, month, sizeof(m->month));
+  m->usedAt = millis();
+  eventKeysLoad(*m);
+  return m;
+}
+
 struct CardSink {
+  // The card as a sink for rowq::Queue::flushGrouped() - the only place in the
+  // project that writes a parked row, so the ordering and the month split live
+  // in the tested header and this stays a thin adapter.
+  //
+  // Consecutive rows of one file share a single open: after a 24 h outage that
+  // is 1 open instead of 288, which matters because each open is a directory
+  // lookup plus a sector read on a card that runs at 4 MHz.
   File f;
   bool open(const char *path) {
     reportForeignHeader(path);
@@ -810,8 +960,68 @@ static void sdWorkerPeriodic(uint32_t now) {
   sdRequestListing("/shot");
 }
 
-// Worker side of SDREQ_LOG: actually touch the card, or park the row.
+// Write the entries the month file does not hold yet. Oldest first, because a
+// later read of the file's tail assumes chronological order. The month comes
+// from the entry's own time, not from today: the newest 40 can reach into the
+// previous month right after a rollover.
+static void sdWorkerWriteEvents() {
+  if (!s_mounted || s_eventWorkCount <= 0) {
+    return;
+  }
+  diagPhase("sd.events");
+  int written = 0;
+  int known = 0;
+  for (int i = s_eventWorkCount - 1; i >= 0; i--) {
+    const DeviceState::DeviceEvent &e = s_eventWork[i];
+    char month[8];
+    eventfile::monthKey(e.startUnix, month, sizeof(month));
+    EventMonthKeys *keys = eventKeysFor(month);
+    bool have = false;
+    for (int k = 0; k < keys->count; k++) {
+      if (eventfile::same(keys->keys[k], e)) {
+        have = true;
+        break;
+      }
+    }
+    if (have) {
+      known++;
+      continue;
+    }
+
+    char line[kEventLineCap];
+    if (eventfile::format(e, line, sizeof(line)) >= (int)sizeof(line)) {
+      Serial.println(F("SD: Ereigniszeile zu lang, verworfen"));
+      continue;
+    }
+    char path[kPathCap];
+    snprintf(path, sizeof(path), "/logs/%s-%s-evt.csv", sdLogPrefix(), month);
+    if (appendEventRow(path, line) < 0) {
+      // Same reaction as a failed history row: treat the card as gone so the
+      // worker goes looking for it. The entries are offered again with the
+      // next hourly fetch for as long as they stay in the device's newest 40.
+      if (!s_warnLogged) {
+        s_warnLogged = true;
+        Serial.printf("SD: Schreiben nach %s fehlgeschlagen, Karte gilt als "
+                      "weg\n",
+                      path);
+      }
+      s_mounted = false;
+      SD.end();
+      s_pathValid = false;
+      s_probePending = true;
+      return;
+    }
+    eventKeyAdd(*keys, e);
+    written++;
+  }
+  if (written > 0) {
+    Serial.printf("SD: Ereignislog - %d neu in /logs, %d schon vorhanden\n",
+                  written, known);
+  }
+}
+
 static void sdWorkerWriteRow(const SdReq &req) {
+  // Worker side of SDREQ_LOG: actually touch the card, or park the row.
   if (s_mounted) {
     diagPhase("sd.append");
     const int r = appendRow(req.path, req.line);
@@ -909,6 +1119,27 @@ void sdLogSample(const DeviceState &s) {
     xSemaphoreGive(s_lock);
     Serial.println(F("SD: worker unreachable, row dropped"));
   }
+}
+
+void sdLogEvents(const DeviceState::DeviceEvent *events, int count) {
+  if (events == nullptr || count <= 0 || s_lock == nullptr) {
+    return;
+  }
+  if (count > DeviceState::kEventMax) {
+    count = DeviceState::kEventMax;
+  }
+  xSemaphoreTake(s_lock, portMAX_DELAY);
+  memcpy(s_eventIn, events, sizeof(s_eventIn[0]) * count);
+  s_eventInCount = count;
+  xSemaphoreGive(s_lock);
+  if (s_reqQ == nullptr) {
+    return;
+  }
+  SdReq req = {};
+  req.type = SDREQ_EVENTS;
+  // A full queue means the worker already has newer work; the copied table
+  // stays and the next answer offers it again.
+  xQueueSend(s_reqQ, &req, 0);
 }
 
 const char *sdStatusText() {
@@ -1618,6 +1849,16 @@ static void sdTask(void *) {
         break;
       case SDREQ_LIST:
         sdWorkerListDir(req);
+        break;
+      case SDREQ_EVENTS:
+        // Take the copy under the lock; the card write then runs without it so
+        // the GUI's status/listing reads are never held up by the SPI bus.
+        xSemaphoreTake(s_lock, portMAX_DELAY);
+        s_eventWorkCount = s_eventInCount;
+        memcpy(s_eventWork, s_eventIn,
+               sizeof(s_eventWork[0]) * (size_t)s_eventWorkCount);
+        xSemaphoreGive(s_lock);
+        sdWorkerWriteEvents();
         break;
       default:
         break;

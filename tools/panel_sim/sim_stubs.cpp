@@ -218,6 +218,11 @@ int sdTakeHistory(SdHistSample *out, int) {
   return -1;
 }
 
+// The device's event log belongs on the card, and there is none; the driver may
+// still offer a table (the web page's event list works in the simulation), so
+// this has to exist and do nothing.
+void sdLogEvents(const DeviceState::DeviceEvent *, int) {}
+
 // --- the network -------------------------------------------------------------
 //
 // Up, and not provisioning. A page that never leaves "connecting" shows the badge

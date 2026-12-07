@@ -42,6 +42,7 @@
 #include "../device/RctDriver.h"
 #include "../device/Rules.h"
 #include "../net/NetState.h"
+#include "../storage/sdlog.h"
 #include "RctCrc.h"
 #include "RctEvents.h"
 #include "RctFrame.h"
@@ -110,6 +111,11 @@
 #define RCT_EVENT_QUIET_MS 1000    // per-frame wait while the table is expected
 #define RCT_EVENT_REQ_TTL_MS 60000 // a request older than this is dropped
 #define RCT_EVENT_MAX_ASKS 3       // asks per button press, then stop asking
+// The panel fetches the device's event log by itself, once an hour, so the
+// month files grow without anyone opening the web page. The first fetch goes
+// out with the first poll that got data, and the log is then written once per
+// new entry (src/storage/sdlog.cpp).
+#define RCT_EVENT_FETCH_MS (60 * 60 * 1000)
 
 // The link, handed over by Device.cpp. Set in begin(); a poll without one would
 // be a wiring bug rather than a runtime condition.
@@ -239,6 +245,9 @@ static uint8_t s_eventAsks = 0;
 // is over; while it is true the receive loop keeps its wider window open.
 static bool s_eventPending = false;
 static uint32_t s_eventWaitUntil = 0;
+// When the panel itself next asks for the table. Zero at boot: the first poll
+// that got data fetches right away, then once an hour.
+static uint32_t s_nextEventFetchMs = 0;
 
 // True while the answer to our own request is still worth waiting for.
 static bool rctEventWaiting() {
@@ -390,6 +399,10 @@ static void rctPublishEvents() {
     d.value1 = e.value1;
     d.value2 = e.value2;
   }
+  // Keep the newest table on the card as well (src/storage/sdlog.cpp): the
+  // worker writes only what the month files do not hold yet, so an answer to
+  // another client's ask is not lost just because nobody opened the page.
+  sdLogEvents(s.events, s.eventCount);
 }
 
 // The device's own clock is the one these timestamps come from, so they are
@@ -1065,6 +1078,19 @@ static void rctPollBody(uint32_t budgetMs) {
   // it any more. The clock check matters - the device returns what is older
   // than the timestamp it is given, so a panel without a set clock would ask
   // for a window in 1970 and get an empty table, which reads as "no events".
+  // The hourly fetch the panel makes on its own. Arming it here (rather than at
+  // the top) means the first poll that received values asks in the same pass,
+  // and a manual press or a pending retry keeps its own chain untouched.
+  if (!s_eventRequest && !s_eventPending && !linkDead &&
+      silentWindows == 0 && dev.haveData &&
+      (int32_t)(millis() - s_nextEventFetchMs) >= 0) {
+    s_eventAsks = 0;
+    s_eventRequest = true;
+    s_eventRequestAt = millis();
+    s_nextEventFetchMs = millis() + RCT_EVENT_FETCH_MS;
+    Serial.println(F("RCT: Ereignislog wird stuendlich geholt"));
+  }
+
   bool eventSent = false;
   if (s_eventRequest && !linkDead && silentWindows == 0) {
     s_eventRequest = false;
@@ -1466,6 +1492,8 @@ void RctDriver::begin(const DeviceConfig &cfg) {
     s_seenMask = 0;
     s_energyLogged = false;
     s_infoLogged = false;
+    // A new device gets its log fetched right after the next good poll.
+    s_nextEventFetchMs = 0;
   }
   s_cfg = cfg;
 

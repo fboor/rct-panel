@@ -1052,11 +1052,13 @@ void handleData() { askListing(tr(T_PAGE_DATA), "/daten", "/hist", true); }
 // /ereignisse  The device's own event log
 // ---------------------------------------------------------------------------
 //
-// The list comes from the device, and the panel now asks for it: the button
-// below writes the query window and reads the table back (see
-// RctDriver::requestEventLog). It fills from the side too - when another client
-// on the bus (the app) asks, the panel decodes that answer - so the page is not
-// empty just because nobody pressed the button.
+// The list comes from the device, and the panel asks for it by itself once an
+// hour (RctDriver, RCT_EVENT_FETCH_MS): the button below only makes it happen
+// now. It fills from the side too - when another client on the bus (the app)
+// asks, the panel decodes that answer - so the page is not empty just because
+// nobody pressed the button. Every decoded table is also offered to the card
+// worker, which writes the entries the month files under /logs do not hold yet
+// (src/storage/sdlog.cpp).
 //
 // The request is asynchronous: the panel's next poll sends it, up to 10 s later
 // (RCT_POLL_MS), so the page shown right after the press is the one *before*

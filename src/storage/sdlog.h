@@ -36,6 +36,18 @@ void sdTick();
 // - the card work happens in the worker.
 void sdLogSample(const DeviceState &s);
 
+// The device's own event log (src/rct/RctEvents.h) as files on the card, one
+// per event month under /logs. The driver offers the whole decoded table (the
+// newest 40 entries) whenever an answer arrives - every hour by itself, and on
+// every answer to another client's ask; the worker writes only the entries the
+// month file does not hold yet. The five words are the key, so the same entry
+// offered again next hour or after a reboot is written once.
+//
+// No parking ring: an entry the card missed is offered again with the next
+// hourly fetch for as long as it stays in the device's newest 40. Returns
+// immediately; the card work happens in the worker.
+void sdLogEvents(const DeviceState::DeviceEvent *events, int count);
+
 // Service page status, e.g. "SD: OK | 8,4 GB frei", "SD: -- | 5 gepuffert
 // (25 min)", "SD: OK | 2 Zeilen verloren". Thread-safe (copied out under a
 // lock).

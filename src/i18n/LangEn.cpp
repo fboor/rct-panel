@@ -116,12 +116,12 @@ const char *const kLang[T_COUNT] = {
                                                        // T_NOTE_SHOT_IDLE
 
     // --- web: the device's own event log ------------------------------------
-    "This is the device's own record. It fills up when you fetch it below, and "
-    "equally when another client on the network fetches it (the app) - the "
-    "panel reads along. The two small numbers under an event are raw - what "
-    "they mean depends on the kind of event.",                  // T_EV_INTRO
-    "Nothing read yet. Press \"Fetch now\" below, or wait until another device "
-    "fetches the list.",                                         // T_EV_NONE
+    "The device's own record. The panel fetches it hourly and keeps new entries "
+    "under <code>/logs</code> on the card; the button below fetches it now. The "
+    "two small numbers under an event are raw - what they mean depends on the "
+    "kind of event.",                                          // T_EV_INTRO
+    "Nothing read yet. The panel asks on its next run (hourly) or via the "
+    "button below.",                                            // T_EV_NONE
     "Time",                                                     // T_EV_TIME
     "Event",                                                    // T_EV_TYPE
     "Duration",                                             // T_EV_DURATION

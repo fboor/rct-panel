@@ -314,7 +314,7 @@ to be right at mount time, and the only way to know is to try.
 per session by the mount path in `sdWorkerPeriodic()`:
 
 1. `tryMount(4 MHz)`: `s_spi.begin(48, 41, 47, 42)`, `SD.begin(..., 4 MHz,
-   "/sd", 4)`, `/hist` if missing, then `probeMount()`.
+   "/sd", 4)`, `/hist`, `/shot` and `/logs` if missing, then `probeMount()`.
 2. `probeMount()` writes 512 B of a bit pattern to `/hist/PROBE`, reads it back
    and `memcmp`es it. It also times the round trip, so the boot log states a
    measured rate instead of an assumption: `SD: mounted at 4000000 Hz, self-test
@@ -400,6 +400,26 @@ landed).
 > A first card was dead (no CMD0 response on any device). The pinout was
 > cross-checked against vendor pinout, Tasmota and ESPHome configs — all
 > agree on 42/41/47/48. With a healthy card the mount succeeds immediately.
+
+### /logs: the device's own event log
+
+- One file per event month: `/logs/<device>-YYYYMM-evt.csv`
+  (`/logs/RCT-202611-evt.csv`), created on the first entry.
+- Header `time,type,start,end,value1,value2`. The five words after `time` are the
+  dedupe key; `time` is the readable start time.
+- The panel asks the device once an hour (`RctDriver`, `RCT_EVENT_FETCH_MS`);
+  the first fetch goes out with the first poll that got data. The web page's
+  button only asks sooner.
+- Every decoded table is offered to the worker, including answers to another
+  client's ask. Only entries whose five words the file does not hold are
+  appended, oldest first.
+- After a boot the newest 48 keys of a month file are read once and kept in RAM.
+  The device repeats only its newest 40 entries, so an entry that can be offered
+  again is always among those 48.
+- An entry whose device clock was unset goes to `<device>-000000-evt.csv`.
+- No RAM queue, unlike the 5-minute rows: an entry missed while the card was
+  gone comes back with the next hourly fetch as long as it stays in the newest
+  40. An older one is lost; the serial log names how many were written.
 
 ## 7. Effort / steps if approved
 

@@ -119,13 +119,13 @@ const char *const kLang[T_COUNT] = {
     "danach einmal neu.",                                       // T_NOTE_SHOT_IDLE
 
     // --- web: das Ereignisprotokoll des Ger&auml;ts -------------------------
-    "Das ist das eigene Protokoll des Ger&auml;ts. Es f&uuml;llt sich, wenn Sie "
-    "es unten abrufen, und ebenso, wenn ein anderes Ger&auml;t im Netz die "
-    "Liste holt (die App) &ndash; dann liest das Panel mit. Die beiden kleinen "
-    "Zahlen unter einem Ereignis sind roh &ndash; was sie bedeuten, h&auml;ngt "
-    "von der Art des Ereignisses ab.",                          // T_EV_INTRO
-    "Noch nichts gelesen. Den Knopf &bdquo;Jetzt abrufen&ldquo; dr&uuml;cken, "
-    "oder warten, bis ein anderes Ger&auml;t die Liste holt.",  // T_EV_NONE
+    "Das ist das eigene Protokoll des Ger&auml;ts. Das Panel holt es "
+    "st&uuml;ndlich und legt neue Eintr&auml;ge unter <code>/logs</code> auf der "
+    "Karte ab; der Knopf unten holt es sofort. Die beiden kleinen Zahlen unter "
+    "einem Ereignis sind roh &ndash; was sie bedeuten, h&auml;ngt von der Art "
+    "des Ereignisses ab.",                                      // T_EV_INTRO
+    "Noch nichts gelesen. Das Panel fragt beim n&auml;chsten Lauf (st&uuml;ndlich) "
+    "oder &uuml;ber den Knopf unten.",                           // T_EV_NONE
     "Zeit",                                                     // T_EV_TIME
     "Ereignis",                                                 // T_EV_TYPE
     "Dauer",                                                    // T_EV_DURATION

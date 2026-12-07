@@ -71,6 +71,10 @@
 #                  the balancing bits only the newer one reports, the fallback
 #                  for a device that never answers it, and the charge direction
 #                  from the power sign
+#   eventfile_test the lines of an event file under /logs: the five words are
+#                  the dedupe key, the header is not an entry, and the month
+#                  comes from the entry's clock - a reader that disagrees with
+#                  the writer re-writes every entry on every boot
 #   rctevent_test  the device's event log: the twenty-byte entries, the zero
 #                  timestamp that ends the table, a payload cut in the middle of
 #                  an entry, the same page arriving again, and a list that has to
@@ -103,7 +107,7 @@ set -e
 cd "$(dirname "$0")/.."
 
 fail=0
-for t in device_test relay_test sd_queue_test numfmt_test i18n_test backlight_test badge_test crc_test rctframe_test battery_test rctevent_test json_test theme_test flow_layout_test json_scan_test ring_json_test chart_color_test oig_field_test board_test jstest; do
+for t in device_test relay_test sd_queue_test numfmt_test i18n_test backlight_test badge_test crc_test rctframe_test battery_test eventfile_test rctevent_test json_test theme_test flow_layout_test json_scan_test ring_json_test chart_color_test oig_field_test board_test jstest; do
   printf '\n=== %s ===\n' "$t"
   if [ "$t" = "jstest" ]; then
     if command -v node >/dev/null 2>&1; then
