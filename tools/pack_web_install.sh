@@ -220,7 +220,7 @@ echo
 echo "=== 1/3 Firmware bauen ==="
 for env in $ENVS; do
   echo "--- $env"
-  "$PIO" run -e "$env"
+  RCT_RELEASE_BUILD=1 "$PIO" run -e "$env"
 done
 
 echo

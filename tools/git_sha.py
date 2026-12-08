@@ -12,6 +12,7 @@
 # instead of pretending.
 #
 # SPDX-License-Identifier: MIT
+import os
 import subprocess
 
 Import("env")  # noqa: F821 - the SCons environment PlatformIO hands in
@@ -29,18 +30,24 @@ def git(*args):
         return ""
 
 
-kurz = git("rev-parse", "--short", "HEAD")
-if not kurz:
-    kennung = "ohne-git"
+# Release builds are stamped by the release version, not a moving commit id:
+# the tag/commit that carries the artefacts is what matters, and embedding the
+# pre-release-commit id made bootloader/partition images disagree with the tag.
+if os.environ.get("RCT_RELEASE_BUILD") == "1":
+    kennung = "release"
 else:
-    # What counts is a changed source, not everything git notices: everything under
-    # docs/ is written by hand or by tools/pack_web_install.sh before the build, none
-    # of it can reach the image, and an untracked file cannot have been compiled. Both
-    # used to mark a release binary "-dirty" over neither - and one drawing in
-    # docs/img was enough to put "-dirty" into a shipped image on its own.
-    if git("status", "--porcelain", "--untracked-files=no", "--", ".", ":!docs"):
-        kurz = kurz + "-dirty"
-    kennung = kurz
+    kurz = git("rev-parse", "--short", "HEAD")
+    if not kurz:
+        kennung = "ohne-git"
+    else:
+        # What counts is a changed source, not everything git notices: everything under
+        # docs/ is written by hand or by tools/pack_web_install.sh before the build, none
+        # of it can reach the image, and an untracked file cannot have been compiled. Both
+        # used to mark a release binary "-dirty" over neither - and one drawing in
+        # docs/img was enough to put "-dirty" into a shipped image on its own.
+        if git("status", "--porcelain", "--untracked-files=no", "--", ".", ":!docs"):
+            kurz = kurz + "-dirty"
+        kennung = kurz
 
 env.Append(CPPDEFINES=[("RCT_BUILD_SHA", '\\"%s\\"' % kennung)])  # noqa: F821
 print("Firmware-Kennung: %s" % kennung)
