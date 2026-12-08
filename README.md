@@ -114,3 +114,5 @@ listed in [`NOTICE`](NOTICE).
 
 This project was started as part of a research study about the abilities of AI
 and was implemented by machine workers completely.
+The result is quite useful now and is in active use here for a while already. 
+And for sure the guy who controls the AI has some idea what to do :-)
