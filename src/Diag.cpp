@@ -36,6 +36,7 @@
 
 #include <string.h>
 
+#include "esp_heap_caps.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "lvgl.h"
@@ -199,16 +200,67 @@ static void diagTask(void *) {
       // ESP.getFreeHeap() when LVGL uses its built-in pool, but that is a fixed
       // build-time configuration, so the rare line is where it belongs and not
       // the heartbeat that prints every 30 s.
-      uint32_t zeichnungen = 0;
-      uint32_t gezeichnetMs = 0;
-      const uint32_t langsamstes =
-          displaySlowestDrawMs(&zeichnungen, &gezeichnetMs);
+      DisplayStats st = {};
+      displayStats(&st);
+      // Averages over the window plus its worst single value, because an
+      // average hides the one pass that took 700 ms. The renderer's own share
+      // is what is left of the refresh once the flush callback's two parts -
+      // beam wait and driver draw - are taken out of it.
+      const float secs = DIAG_ALIVE_MS / 1000.0f;
+      const float refrAvg =
+          st.refreshes ? (float)st.refreshTotalUs / st.refreshes / 1000.0f : 0.0f;
+      const float drawAvg =
+          st.flushes ? (float)st.drawTotalUs / st.flushes / 1000.0f : 0.0f;
+      const float waitAvg =
+          st.flushes ? (float)st.waitTotalUs / st.flushes / 1000.0f : 0.0f;
+      const uint32_t renderUs =
+          st.refreshTotalUs > st.waitTotalUs + st.drawTotalUs
+              ? st.refreshTotalUs - st.waitTotalUs - st.drawTotalUs
+              : 0;
+      const float renderAvg =
+          st.refreshes ? (float)renderUs / st.refreshes / 1000.0f : 0.0f;
       Serial.printf("[diag] ok: alle Tasks laufen, frei %u B, Bild %.1f fps "
-                    "bei %lu, zeichnen %lu ms in %lu, langsamstes %lu ms\n",
+                    "bei %lu\n",
                     (unsigned)ESP.getFreeHeap(), displayFrameRate(),
-                    (unsigned long)displayFrameCount(),
-                    (unsigned long)gezeichnetMs, (unsigned long)zeichnungen,
-                    (unsigned long)langsamstes);
+                    (unsigned long)displayFrameCount());
+      Serial.printf("[diag] neu %lu/s %.1f/%.1f ms, Streifen %lu/s ziehen "
+                    "%.2f/%.1f ms, warten %.2f/%.1f ms, zeichnen %.1f ms\n",
+                    (unsigned long)(st.refreshes / secs), refrAvg,
+                    (float)st.refreshMaxUs / 1000.0f,
+                    (unsigned long)(st.flushes / secs), drawAvg,
+                    (float)st.drawMaxUs / 1000.0f, waitAvg,
+                    (float)st.waitMaxUs / 1000.0f, renderAvg);
+      // The distributions, because the averages hide the one long pass: a page
+      // switch and a moving dot are both "a draw" and both "a refresh".
+      Serial.printf("[diag] ziehen ms: <0.5 %lu  <2 %lu  <5 %lu  >=5 %lu | "
+                    "%.0f px je Neuaufbau\n",
+                    (unsigned long)st.drawBucket[0],
+                    (unsigned long)st.drawBucket[1],
+                    (unsigned long)st.drawBucket[2],
+                    (unsigned long)st.drawBucket[3],
+                    st.refreshes ? (double)st.pxTotal / st.refreshes : 0.0);
+      Serial.printf("[diag] Neuaufbau ms: <10 %lu  <30 %lu  <100 %lu  "
+                    ">=100 %lu\n",
+                    (unsigned long)st.refrBucket[0],
+                    (unsigned long)st.refrBucket[1],
+                    (unsigned long)st.refrBucket[2],
+                    (unsigned long)st.refrBucket[3]);
+      // The slowest pass, split into what it was made of: preparation before
+      // the first strip, the longest gap between two strips (with the y of the
+      // strip that followed it), and the tail after the last one. A large area
+      // points at the renderer, a small area with a long gap at the driver, and
+      // few scanned frames during it at the scan itself.
+      Serial.printf("[diag] langsamster Neuaufbau %u px in %u Streifen, "
+                    "Start %lu ms, Pause %lu ms bei y %u, Ende %lu ms, "
+                    "%u Bilder, groesster Block %u B\n",
+                    (unsigned)st.refreshMaxPx, (unsigned)st.refreshMaxStrips,
+                    (unsigned long)(st.refreshMaxStartUs / 1000),
+                    (unsigned long)(st.refreshMaxGapUs / 1000),
+                    (unsigned)st.refreshMaxGapY,
+                    (unsigned long)(st.refreshMaxTailUs / 1000),
+                    (unsigned)st.refreshMaxFrames,
+                    (unsigned)heap_caps_get_largest_free_block(
+                        MALLOC_CAP_INTERNAL));
     }
   }
 }

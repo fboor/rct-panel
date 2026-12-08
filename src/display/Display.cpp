@@ -30,6 +30,7 @@
 #endif
 
 #include <math.h>
+#include <string.h>
 
 #include "Backlight.h"
 #include "board/BoardPins.h"
@@ -289,10 +290,47 @@ static volatile uint32_t s_scanFrameEndUs = 0; // esp_timer at the last frame en
 static volatile uint32_t s_scanFrames = 0;      // frames the driver has reported
 static uint32_t s_lineUs = 0;       // pixel clocks per line, in microseconds
 static uint32_t s_frameLines = 0;   // lines per frame, porch included
-static uint32_t s_drawMaxUs = 0;    // longest draw_bitmap() so far
+static uint32_t s_drawMaxUs = 3000; // the beam margin's basis: how long a
+                                    // draw_bitmap() may take, so how many lines
+                                    // of head start a strip needs. Measured on
+                                    // the 7-inch panel: 0.05 ms for a moving
+                                    // dot, 2.4 ms worst case on a page switch.
+                                    // The floor is 3 ms; anything more comes
+                                    // from this window's measurements.
 static uint32_t s_drawTotalUs = 0;  // all of them, since the last report
+static uint32_t s_drawWinMaxUs = 0; // longest one in the report window
 static uint32_t s_flushes = 0;
-static uint32_t s_flushesAtLastReport = 0;
+static uint32_t s_waitTotalUs = 0;   // beam wait, since the last report
+static uint32_t s_waitMaxUs = 0;
+static uint32_t s_refreshTotalUs = 0; // LVGL pass, since the last report
+static uint32_t s_refreshMaxUs = 0;
+static uint32_t s_refreshes = 0;
+static uint32_t s_renderStartUs = 0;
+static uint32_t s_refreshMaxPx = 0;     // area of the slowest pass
+static uint32_t s_refreshMaxStrips = 0; // and how many strips it took
+static uint32_t s_passPx = 0;      // area of the pass in progress
+static uint32_t s_passStrips = 0;
+static uint32_t s_lastFlushEndUs = 0; // end of the pass's previous strip
+static uint32_t s_passStartUs = 0;    // RENDER_START -> first strip
+static uint32_t s_passGapUs = 0;      // longest renderer gap between strips
+static uint32_t s_passGapY = 0;       // y of the strip that followed that gap
+static uint32_t s_passTailUs = 0;     // last strip -> RENDER_READY
+static uint32_t s_refreshMaxStartUs = 0;
+static uint32_t s_refreshMaxGapUs = 0;
+static uint32_t s_refreshMaxGapY = 0;
+static uint32_t s_refreshMaxTailUs = 0;
+static uint32_t s_pxTotal = 0;      // pixels drawn, since the last report
+static uint32_t s_drawBucket[4] = {0, 0, 0, 0};
+// Pass durations: <10 ms, <30, <100, >=100. The average says nothing when one
+// pass is 700 ms and fifty are 10 - this says how many long ones there are.
+static uint32_t s_refrBucket[4] = {0, 0, 0, 0};
+static uint32_t s_passFrames0 = 0; // scan frames when the pass started
+static uint32_t s_refreshMaxFrames = 0; // frames the panel scanned during it
+
+// Floor for the margin's basis. A slower draw raises it for one report window
+// (displayStats() drops it back to this floor), so one outlier does not make
+// every later flush wait again.
+constexpr uint32_t kBeamDrawUs = 3000;
 
 // How many lines past the strip the write starts, and how long a flush waits for
 // that at most. The margin absorbs how far the line estimate can be off - it
@@ -345,18 +383,90 @@ float displayFrameRate() {
   return fps;
 }
 
-uint32_t displaySlowestDrawMs(uint32_t *draws, uint32_t *totalMs) {
-  if (draws != nullptr) {
-    *draws = s_flushes - s_flushesAtLastReport;
+void displayStats(DisplayStats *out) {
+  if (out == nullptr) {
+    return;
   }
-  if (totalMs != nullptr) {
-    *totalMs = s_drawTotalUs / 1000;
-  }
-  s_flushesAtLastReport = s_flushes;
+  out->flushes = s_flushes;
+  out->refreshes = s_refreshes;
+  out->waitTotalUs = s_waitTotalUs;
+  out->waitMaxUs = s_waitMaxUs;
+  out->drawTotalUs = s_drawTotalUs;
+  out->drawMaxUs = s_drawWinMaxUs;
+  out->refreshTotalUs = s_refreshTotalUs;
+  out->refreshMaxUs = s_refreshMaxUs;
+  out->refreshMaxPx = s_refreshMaxPx;
+  out->refreshMaxStrips = s_refreshMaxStrips;
+  out->refreshMaxStartUs = s_refreshMaxStartUs;
+  out->refreshMaxGapUs = s_refreshMaxGapUs;
+  out->refreshMaxGapY = s_refreshMaxGapY;
+  out->refreshMaxTailUs = s_refreshMaxTailUs;
+  out->pxTotal = s_pxTotal;
+  memcpy(out->drawBucket, s_drawBucket, sizeof(out->drawBucket));
+  memcpy(out->refrBucket, s_refrBucket, sizeof(out->refrBucket));
+  out->refreshMaxFrames = s_refreshMaxFrames;
+
+  // The margin keeps the floor, plus the worst draw of the window that just
+  // ended: a page switch raises it for the next five seconds, and an idle
+  // window drops it back.
+  s_drawMaxUs = s_drawWinMaxUs > kBeamDrawUs ? s_drawWinMaxUs : kBeamDrawUs;
+  s_flushes = 0;
+  s_refreshes = 0;
+  s_waitTotalUs = 0;
+  s_waitMaxUs = 0;
   s_drawTotalUs = 0;
-  uint32_t ms = s_drawMaxUs / 1000;
-  s_drawMaxUs = 0;
-  return ms;
+  s_drawWinMaxUs = 0;
+  s_refreshTotalUs = 0;
+  s_refreshMaxUs = 0;
+  s_refreshMaxPx = 0;
+  s_refreshMaxStrips = 0;
+  s_refreshMaxStartUs = 0;
+  s_refreshMaxGapUs = 0;
+  s_refreshMaxGapY = 0;
+  s_refreshMaxTailUs = 0;
+  s_pxTotal = 0;
+  memset(s_drawBucket, 0, sizeof(s_drawBucket));
+  memset(s_refrBucket, 0, sizeof(s_refrBucket));
+  s_refreshMaxFrames = 0;
+}
+
+// LVGL's own share of a refresh: everything between RENDER_START and
+// RENDER_READY, which contains the flush callbacks too - subtracting the wait
+// and draw totals reported next to it leaves what the renderer itself spent.
+static void onRenderStart(lv_event_t *) {
+  s_renderStartUs = (uint32_t)esp_timer_get_time();
+  s_passFrames0 = s_scanFrames;
+  s_passPx = 0;
+  s_passStrips = 0;
+  s_lastFlushEndUs = 0;
+  s_passStartUs = 0;
+  s_passGapUs = 0;
+  s_passGapY = 0;
+  s_passTailUs = 0;
+}
+
+static void onRenderReady(lv_event_t *) {
+  if (s_renderStartUs == 0) {
+    return;
+  }
+  const uint32_t now = (uint32_t)esp_timer_get_time();
+  const uint32_t t = now - s_renderStartUs;
+  if (s_lastFlushEndUs != 0) {
+    s_passTailUs = now - s_lastFlushEndUs;
+  }
+  s_refreshTotalUs += t;
+  s_refrBucket[t < 10000 ? 0 : t < 30000 ? 1 : t < 100000 ? 2 : 3]++;
+  if (t > s_refreshMaxUs) {
+    s_refreshMaxUs = t;
+    s_refreshMaxPx = s_passPx;
+    s_refreshMaxStrips = s_passStrips;
+    s_refreshMaxStartUs = s_passStartUs;
+    s_refreshMaxGapUs = s_passGapUs;
+    s_refreshMaxGapY = s_passGapY;
+    s_refreshMaxTailUs = s_passTailUs;
+    s_refreshMaxFrames = s_scanFrames - s_passFrames0;
+  }
+  s_refreshes++;
 }
 
 static void lcdFlushCb(lv_display_t *disp, const lv_area_t *area, uint8_t *px_map) {
@@ -367,6 +477,21 @@ static void lcdFlushCb(lv_display_t *disp, const lv_area_t *area, uint8_t *px_ma
   // times per frame, so it is also where a per-frame cost would accumulate.
   diagPhase("lcd.flush");
   const uint32_t t0 = (uint32_t)esp_timer_get_time();
+  // Where the pass spends its time. The area and strip count say how big the
+  // slow pass was, not whether the renderer took long before the first strip,
+  // between two of them, or after the last one - and those point at different
+  // causes (layout/preparation, drawing, or bookkeeping).
+  if (s_renderStartUs != 0) {
+    if (s_passStrips == 0) {
+      s_passStartUs = t0 - s_renderStartUs;
+    } else if (s_lastFlushEndUs != 0) {
+      const uint32_t gap = t0 - s_lastFlushEndUs;
+      if (gap > s_passGapUs) {
+        s_passGapUs = gap;
+        s_passGapY = (uint32_t)area->y1;
+      }
+    }
+  }
   uint16_t *px = (uint16_t *)px_map;
   size_t n = (size_t)(area->x2 - area->x1 + 1) * (area->y2 - area->y1 + 1);
   if (s_corrAktiv) { // nothing to correct: the loop is 18 ms of a 26 ms frame
@@ -389,7 +514,24 @@ static void lcdFlushCb(lv_display_t *disp, const lv_area_t *area, uint8_t *px_ma
   // instead - which is what this did at first - costs on average half a frame per
   // strip, and a page switch is twenty strips: that alone was most of its time.
   // The beam is on this strip for 24 of 516 lines, so the wait is about 1.3 ms.
-  const int von = (int)y1 - BEAM_MARGIN_LINES;
+  // Starting the copy only 8 lines ahead of the strip is not enough: the copy
+  // itself takes milliseconds (whole-framebuffer cache write-back), so the
+  // scan reaches the strip while it is still being written and the user sees
+  // one frame with a torn stripe. The margin therefore covers the measured
+  // copy time plus slack: only start early when the scan is far enough ahead
+  // that the copy finishes before the scan arrives, otherwise wait until the
+  // scan is past the strip.
+  int margin = BEAM_MARGIN_LINES;
+  if (s_lineUs > 0) {
+    margin = (int)((s_drawMaxUs + s_lineUs - 1) / s_lineUs) + 32;
+    if (margin < BEAM_MARGIN_LINES) {
+      margin = BEAM_MARGIN_LINES;
+    }
+    if (s_frameLines > 0 && margin > (int)s_frameLines) {
+      margin = (int)s_frameLines;
+    }
+  }
+  const int von = (int)y1 - margin;
   const int bis = (int)(y1 + rows) + BEAM_MARGIN_LINES;
   for (uint32_t waited = 0; waited < BEAM_MAX_WAIT_US; waited += 200) {
     int line = scanLine();
@@ -404,14 +546,28 @@ static void lcdFlushCb(lv_display_t *disp, const lv_area_t *area, uint8_t *px_ma
   const uint32_t tDraw = (uint32_t)esp_timer_get_time() - t0 - tCorr - tWait;
   // What a flush costs, because the question behind all of this is whether a strip
   // can be written faster than the scan reaches it: the driver copies the area
-  // into the frame buffer and then writes the whole buffer back out of the CPU
-  // cache, so the cost is not the area but the frame buffer - and a frame is 26 ms
-  // long at 16 MHz. The heartbeat prints the slowest one (displaySlowestDrawMs).
+  // into the frame buffer and then writes back a range covering the whole frame
+  // buffer, so the cost is not the area but the frame buffer - and a frame is
+  // 26 ms long at 16 MHz. Both halves are reported: the wait is what the beam
+  // costs, the draw is what the driver costs, and they are fixed by different
+  // changes.
   if (tDraw > s_drawMaxUs) {
     s_drawMaxUs = tDraw;
   }
+  if (tDraw > s_drawWinMaxUs) {
+    s_drawWinMaxUs = tDraw;
+  }
   s_drawTotalUs += tDraw;
+  s_waitTotalUs += tWait;
+  if (tWait > s_waitMaxUs) {
+    s_waitMaxUs = tWait;
+  }
+  s_drawBucket[tDraw < 500 ? 0 : tDraw < 2000 ? 1 : tDraw < 5000 ? 2 : 3]++;
+  s_pxTotal += (uint32_t)n;
+  s_passPx += (uint32_t)n;
+  s_passStrips++;
   s_flushes++;
+  s_lastFlushEndUs = (uint32_t)esp_timer_get_time();
   lv_display_flush_ready(disp);
   diagPhase("lcd.ready");
 }
@@ -623,11 +779,40 @@ bool displayInit() {
   const size_t pxBytes =
       (LV_COLOR_FORMAT_GET_BPP(lv_display_get_color_format(s_lv_disp)) + 7) / 8;
   const uint32_t buf_rows = BOARD_LCD_BUF_ROWS;
-  const size_t bufBytes = (size_t)LCD_H_RES * buf_rows * pxBytes;
-  lv_color_t *buf1 =
-      (lv_color_t *)heap_caps_malloc(bufBytes, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+  // The draw buffer belongs in SRAM: it is the one part of a redraw that does
+  // not have to live in the PSRAM, out of which the scan reads 29 MB/s and in
+  // which the network stack works. But only as long as the internal heap leaves
+  // room for Wi-Fi/HTTPClient - with the old 48-row buffer (76.8 kB) about 32 kB
+  // were left and the HTTP connection failed, with the same buffer in PSRAM
+  // about 109 kB were left and it worked. So the row count is reduced until that
+  // headroom is free; a PSRAM buffer remains the fallback if even that is not
+  // enough. (The emulator uses POSIX sockets and never shows this.)
+  const uint32_t kHeapHeadroom = 64000;
+  const uint32_t kMinRows = 8;
+  uint32_t rows = buf_rows;
+  size_t bufBytes = 0;
+  lv_color_t *buf1 = nullptr;
+  for (;;) {
+    const size_t bytes = (size_t)LCD_H_RES * rows * pxBytes;
+    lv_color_t *cand =
+        (lv_color_t *)heap_caps_malloc(bytes, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+    if (cand == nullptr) {
+      break; // no contiguous SRAM block left
+    }
+    if (ESP.getFreeHeap() >= kHeapHeadroom || rows <= kMinRows) {
+      buf1 = cand;
+      bufBytes = bytes;
+      break;
+    }
+    free(cand); // too large for the heap, try shorter
+    if (rows <= kMinRows) {
+      break;
+    }
+    rows -= 4;
+  }
   bool imSram = buf1 != nullptr;
   if (!buf1) {
+    bufBytes = (size_t)LCD_H_RES * buf_rows * pxBytes;
     buf1 = (lv_color_t *)heap_caps_malloc(bufBytes, MALLOC_CAP_SPIRAM);
   }
   if (!buf1) {
@@ -638,14 +823,22 @@ bool displayInit() {
   lv_display_set_buffers(s_lv_disp, buf1, nullptr, bufBytes,
                          LV_DISPLAY_RENDER_MODE_PARTIAL);
   lv_display_set_flush_cb(s_lv_disp, lcdFlushCb);
-  Serial.printf("LCD: LVGL-Puffer %u Zeilen, %u B (%u B je Pixel), %s\n",
-                (unsigned)buf_rows, (unsigned)bufBytes, (unsigned)pxBytes,
-                imSram ? "im SRAM" : "im PSRAM");
-
+  lv_display_add_event_cb(s_lv_disp, onRenderStart, LV_EVENT_RENDER_START,
+                          nullptr);
+  lv_display_add_event_cb(s_lv_disp, onRenderReady, LV_EVENT_RENDER_READY,
+                          nullptr);
   Serial.println("LCD: display ready");
   delay(1500);
   Serial.printf("LCD: frames %lu, line %lu us\n", (unsigned long)s_scanFrames,
                 (unsigned long)s_lineUs);
+  // After the 1.5 s settle, not at allocation time: the USB serial port
+  // appears too late for anything printed earlier, so the line was never
+  // readable. The buffer is fixed by now and nothing has allocated since,
+  // so it reports the same values.
+  Serial.printf("LCD: LVGL-Puffer %u Zeilen, %u B (%u B je Pixel), %s, heap %u\n",
+                (unsigned)(bufBytes / ((size_t)LCD_H_RES * pxBytes)),
+                (unsigned)bufBytes, (unsigned)pxBytes,
+                imSram ? "im SRAM" : "im PSRAM", ESP.getFreeHeap());
   // The memory the chip found decides the pixel clock the panel can be driven at:
   // Espressif's FAQ allows about 22 MHz for octal PSRAM at 80 MHz and about 11 MHz
   // for quad, and the board file asks for octal. A PSRAM that is found at all is
