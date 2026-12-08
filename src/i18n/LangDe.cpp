@@ -296,34 +296,34 @@ const char *const kLang[T_COUNT] = {
     "vor %lu s",      // T_D_LASTDATA_AGO
 
     // --- Anzeige: Akku ---------------------------------------------
-    "Batterie-SOC:",      // T_D_BA_SOC
-    "Batterie:",          // T_D_BA_POWER
-    "Batterie-Temp:",     // T_D_BA_TEMP
+    "Ladestand:",      // T_D_BA_SOC
+    "Messwerte:",          // T_D_BA_POWER
+    "Temperatur:",     // T_D_BA_TEMP
     "Kalibrierung:",      // T_D_BA_CALIB
     "Zyklen:",            // T_D_BA_CYCLES
     "SOH:",               // T_D_BA_SOH
-    "Inselbetrieb:",      // T_D_BA_ISLAND
+    "Status:",   // T_D_BA_STATUS
     "ja",                 // T_D_YES
     "nein",               // T_D_NO
     "%s (überfällig)",    // T_D_CALIB_OVERDUE
     "%s (heute)",         // T_D_CALIB_TODAY
     "%s (in %ld Tagen)",  // T_D_CALIB_DAYS
 
-    // --- Anzeige: der ausgelesene Batteriezustand auf der Service-Seite ---
+    // --- Anzeige: der ausgelesene Batteriezustand auf der Akku-Seite ----
     "Bereit",                       // T_D_ST_READY
     "Kalibrierung (Ladephase)",     // T_D_ST_CALCHARGE
     "Kalibrierung (Entladephase)",  // T_D_ST_CALDISCHARGE
-    "Balancing",                    // T_D_ST_BALANCING
+    "Balancierung",                 // T_D_ST_BALANCING
     "Unterspannung",                // T_D_ST_UNDERVOLT
     "Getrennt",                     // T_D_ST_OFF
     "Verbinde",                     // T_D_ST_CONNECTING
     "Status %lu",                   // T_D_ST_RAW
-    "Balancing nötig",              // T_D_ST_BALREQ
-    "  (entlaedt)",                 // T_D_ST_DISCHARGING
-    "  (laedt)",                    // T_D_ST_CHARGING
+    "Balancieren nötig",           // T_D_ST_BALREQ
+    "  (entlädt)",                 // T_D_ST_DISCHARGING
+    "  (lädt)",                    // T_D_ST_CHARGING
 
     // --- Anzeige: Service, die Abschnitte --------------------------
-    "Batterie-Status",        // T_D_SV_HEAD_BAT
+    "Inselbetrieb",           // T_D_SV_HEAD_ISLAND
     "SD-Log",                 // T_D_SV_HEAD_SD
     "Störungen",              // T_D_SV_HEAD_FAULTS
     "Web-Oberfläche",         // T_D_SV_HEAD_WEB

@@ -85,7 +85,9 @@ int main() {
          "entlaedt bei +200 W");
   expect(0, 0, -200.0f, joined(tr(T_D_ST_READY), tr(T_D_ST_CHARGING)),
          "laedt bei -200 W");
-  expect(0, 0, 40.0f, tr(T_D_ST_READY), "40 W ist keine Richtung");
+  expect(0, 0, 8.0f, tr(T_D_ST_READY), "8 W ist keine Richtung");
+  expect(0, 0, 12.0f, joined(tr(T_D_ST_READY), tr(T_D_ST_DISCHARGING)),
+         "12 W ist Entladung");
   expect(0, 1u << 3, 200.0f, tr(T_D_ST_CALCHARGE),
          "Kalibrierung ohne Richtungszusatz");
 

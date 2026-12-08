@@ -1,4 +1,4 @@
-// What the battery's two status words mean, and which one wins.
+// What the battery's two status words mean, and which one is relevant.
 //
 // Both are 32-bit bitfields; a set bit means the state, an empty register is
 // the normal idle. The older word (battery.bat_status, OID 0x70A2AF4F) no
@@ -89,7 +89,7 @@ inline void decode(uint32_t batStatus, uint32_t status2, float batPower,
   } else if (shared == 0) {
     set(state, sizeof(state), tr(T_D_ST_READY));
   } else {
-    // Unbekannte Bits: nicht raten, der Rohwert steht darunter.
+    // Unkonown bits set? : add raw value.
     snprintf(state, sizeof(state), tr(T_D_ST_RAW),
              (unsigned long)(status2 ? status2 : batStatus));
   }
@@ -98,9 +98,9 @@ inline void decode(uint32_t batStatus, uint32_t status2, float batPower,
   // p_acc_lp is positive while discharging (measured), so the comparison is
   // the other way round than one would guess from the register name.
   if (!namesPhase) {
-    if (batPower > 50.0f) {
+    if (batPower > 10.0f) {
       append(state, sizeof(state), tr(T_D_ST_DISCHARGING));
-    } else if (batPower < -50.0f) {
+    } else if (batPower < -10.0f) {
       append(state, sizeof(state), tr(T_D_ST_CHARGING));
     }
   }

@@ -312,14 +312,14 @@ enum LangId : int {
   T_D_BA_CALIB,
   T_D_BA_CYCLES,
   T_D_BA_SOH,
-  T_D_BA_ISLAND,
+  T_D_BA_STATUS,
   T_D_YES,
   T_D_NO,
   T_D_CALIB_OVERDUE,
   T_D_CALIB_TODAY,
   T_D_CALIB_DAYS,
 
-  // --- Anzeige: der ausgelesene Batteriezustand auf der Service-Seite ------
+  // --- Anzeige: der ausgelesene Batteriezustand auf der Akku-Seite --------
   T_D_ST_READY,
   T_D_ST_CALCHARGE,
   T_D_ST_CALDISCHARGE,
@@ -333,7 +333,7 @@ enum LangId : int {
   T_D_ST_CHARGING,
 
   // --- Anzeige: Service, die Abschnitte ------------------------------------
-  T_D_SV_HEAD_BAT,
+  T_D_SV_HEAD_ISLAND,
   T_D_SV_HEAD_SD,
   T_D_SV_HEAD_FAULTS,
   T_D_SV_HEAD_WEB,

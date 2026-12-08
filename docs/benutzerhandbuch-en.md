@@ -331,7 +331,8 @@ Everything about the battery:
   discharging (supplying the house) is positive.
 - Battery temp · Calibration (next calibration date as date +
   day countdown, as soon as the time is synchronized) · Cycles ·
-  SOH (State of Health) · Island mode.
+  SOH (State of Health) · Status: decoded battery state, followed by the raw
+  register value in brackets (for troubleshooting only).
 
 <figure class="display-shot">
   <img src="../screenshots/screenshot-s6-b.png" alt="Battery page in light theme: cards with state of charge, power, current and voltage as well as temperature, calibration, cycles and condition">
@@ -344,11 +345,10 @@ The only page with actions:
 
 - "Start setup" (top right): opens the configuration portal (see
   Section 1.3).
-- Battery status: decoded state, below it the IP address of the panel —
-  you need it to open the web interface in the browser (Chapter 5).
-  If there is no network, you will find `no network` there. To the right of
-  it, in grey, the raw value of the status register as a hex number (only for
-  troubleshooting).
+- Island mode: `yes` when the system runs disconnected from the grid, otherwise
+  `no`. Below it the IP address of the panel — you need it to open the web
+  interface in the browser (Chapter 5). If there is no network, you will find
+  `no network` there.
 - Faults: decoded error messages of the inverter (multiple can be active
   simultaneously).
 - SD log: status of the SD recording, e.g. `SD: OK | 16.0 GB free` —
@@ -375,7 +375,7 @@ The only page with actions:
   switches at the port at all. See Chapter 6.
 
 <figure class="display-shot">
-  <img src="../screenshots/screenshot-s7.png" alt="Service page in light theme: left Start setup and Screenshot, battery status, faults and SD log, right the four-digit code and the switch for the theme, bottom the switching output with test button">
+  <img src="../screenshots/screenshot-s7.png" alt="Service page in light theme: left Start setup and Screenshot, island mode, faults and SD log, right the four-digit code and the switch for the theme, bottom the switching output with test button">
   <figcaption>Figure 8: The service page in light theme. It is the only page with buttons, and the switch for the theme is at the bottom right below the test button.</figcaption>
 </figure>
 
@@ -480,7 +480,7 @@ month file via the SNTP time.
 
 As long as the panel is on the home network, it runs its own web server on
 port 80. You reach it via the IP address that is on the Service page
-under `Battery status` — in the example `http://192.168.1.42`. Under the
+below `Island mode` — in the example `http://192.168.1.42`. Under the
 name `rct-panel.local` it is also reachable, provided your network resolves
 such names (this is a convenience: if your network cannot do this,
 use the IP address).
@@ -821,7 +821,7 @@ you to check whether anything happens at the port at all.
 | `SD: --` on service page | No card detected or card removed; check the microSD in the slot (**FAT32**, no exFAT — Section 4). Without a card, the data is buffered in the panel for up to 24 h and then written. |
 | `SD: OK \| rows lost` | The buffer was full for longer than 24 h (card removed for several days) or the card was full. The number is the count of finally lost rows. |
 | Values at "–" | Inverter does not deliver this value (e.g. no battery) — normal. |
-| Web page does not open | Enter the IP address from the service page (under `Battery status`) in the browser; if it says `no network` there, the panel is not on the home network. |
+| Web page does not open | Enter the IP address from the service page (below the IP line) in the browser; if it says `no network` there, the panel is not on the home network. |
 | "The code is wrong" | Code from the service page; it changes at each start of the panel. Tapping draws a new one. |
 | Download breaks off | The browser closed the connection (sleep mode, network change). The process can simply be repeated. |
 | `/data` stays empty | There is no file on the card yet — the first measurement is only written after the first five-minute value. |

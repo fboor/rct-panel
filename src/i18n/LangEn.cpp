@@ -297,14 +297,14 @@ const char *const kLang[T_COUNT] = {
     "Calibration:",      // T_D_BA_CALIB
     "Cycles:",           // T_D_BA_CYCLES
     "SOH:",              // T_D_BA_SOH
-    "Island mode:",      // T_D_BA_ISLAND
+    "Battery status:",   // T_D_BA_STATUS
     "yes",               // T_D_YES
     "no",                // T_D_NO
     "%s (overdue)",      // T_D_CALIB_OVERDUE
     "%s (today)",        // T_D_CALIB_TODAY
     "%s (in %ld days)",  // T_D_CALIB_DAYS
 
-    // --- Anzeige: der ausgelesene Batteriezustand auf der Service-Seite ---
+    // --- Anzeige: der ausgelesene Batteriezustand auf der Akku-Seite ----
     "Ready",                    // T_D_ST_READY
     "Calibration (charge)",     // T_D_ST_CALCHARGE
     "Calibration (discharge)",  // T_D_ST_CALDISCHARGE
@@ -318,7 +318,7 @@ const char *const kLang[T_COUNT] = {
     "  (charging)",             // T_D_ST_CHARGING
 
     // --- Anzeige: Service, die Abschnitte --------------------------
-    "Battery status",         // T_D_SV_HEAD_BAT
+    "Island mode",            // T_D_SV_HEAD_ISLAND
     "SD log",                 // T_D_SV_HEAD_SD
     "Faults",                 // T_D_SV_HEAD_FAULTS
     "Web interface",          // T_D_SV_HEAD_WEB

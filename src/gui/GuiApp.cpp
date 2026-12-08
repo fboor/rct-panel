@@ -487,16 +487,16 @@ enum DevLabel {
   DEV_CALIB,     // next battery calibration
   DEV_CYCLES,    // charge/discharge cycles
   DEV_SOH,       // battery state of health
-  DEV_ISLAND,    // island (grid-separated) mode
+  DEV_BAT_STATUS,// decoded battery status (moved here from the Service page)
   DEV_LABEL_COUNT,
 };
 
 // Service page label indices.
 enum SvLabel {
-  // Decoded battery status with the raw register value in brackets behind it
-  // ("Unterspannung (0x00000200)"): the hex belongs to the state, so it reads
-  // as one line instead of a second one that has to be matched up.
-  SV_BAT_STATUS = 0,
+  // Island mode (grid separated), a property of the whole system and not of the
+  // battery - which is why it sits here and the battery status sits on the Akku
+  // page.
+  SV_ISLAND = 0,
   SV_FLT_LIST,   // decoded faults, one per line
   SV_SD,         // SD history log status
   SV_SHOT,       // screenshot state ("geschrieben" / "wird geschrieben")
@@ -1860,12 +1860,12 @@ static void pageBuildInfo(AppPage *p) {
 }
 
 // Battery ("Akku") page: SOC / battery power / temperature / next calibration
-// / cycles / SOH / island mode - everything battery-specific, moved here from
+// / cycles / SOH / battery status - everything battery-specific, moved here from
 // the old "Gerät" page. Same two-column row layout as the Info page.
 static void pageBuildDevice(AppPage *p) {
   static const LangId names[DEV_LABEL_COUNT] = {
-      T_D_BA_SOC,   T_D_BA_POWER, T_D_BA_TEMP, T_D_BA_CALIB,
-      T_D_BA_CYCLES, T_D_BA_SOH, T_D_BA_ISLAND,
+      T_D_BA_SOC,    T_D_BA_POWER, T_D_BA_TEMP, T_D_BA_CALIB,
+      T_D_BA_CYCLES, T_D_BA_SOH,   T_D_BA_STATUS,
   };
   static const char *const values[DEV_LABEL_COUNT] = {
       "-- %", "--", "-- °C", "--",
@@ -1874,12 +1874,19 @@ static void pageBuildDevice(AppPage *p) {
   for (int i = 0; i < DEV_LABEL_COUNT; i++) {
     makeRow(p, p->root, i, tr(names[i]), values[i]);
   }
+  // The decoded state carries its raw register in brackets ("Balancierung
+  // (entlädt) (0x0400)"). With the calibration phases that is the longest value
+  // on the page ("Kalibrierung (Entladephase) (0x0400)"), so this row's value is
+  // 14 px: at 16 px it would run past the right edge, and dropping the hex
+  // would take the number away that a support question asks about.
+  lv_obj_set_style_text_font(p->labels[DEV_BAT_STATUS],
+                             &lv_font_montserrat_14_uml, 0);
   p->labelCount = DEV_LABEL_COUNT;
 }
 
 // ---------------------------------------------------------------------------
-// Service page: decoded battery status, a "back to provisioning" button and
-// the decoded inverter faults.
+// Service page: island mode, a "back to provisioning" button and the decoded
+// inverter faults.
 // ---------------------------------------------------------------------------
 
 // Fault descriptions from rctclient "Faults": the index is the bit number in
@@ -2366,18 +2373,16 @@ static void pageBuildService(AppPage *p) {
   lv_obj_set_style_text_color(bl, FLOW_WHITE, 0);
   lv_obj_center(bl);
 
-  // --- Battery status (decoded from bat_status + status2) ---
-  sectionHead(tr(T_D_SV_HEAD_BAT), 36);
-  // Value deliberately one step smaller than the section title, so the decoded
-  // state reads as data under a heading rather than competing with it. The raw
-  // register value rides along in brackets ("Unterspannung (0x00000200)"):
-  // same line, so the two cannot be read apart, and free of a line of its own.
-  // Full page width, because the longest state plus the hex still fits
-  // (40 characters, ~290 px) and a wrap would push everything below down.
-  p->labels[SV_BAT_STATUS] =
-      makeLabel(root, "--", &lv_font_montserrat_14_uml, uiText());
-  lv_obj_set_pos(p->labels[SV_BAT_STATUS], sv.x0, 58);
-  lv_obj_set_width(p->labels[SV_BAT_STATUS], sv.col1W);
+  // --- Island mode (prim_sm.island_flag) ---
+  sectionHead(tr(T_D_SV_HEAD_ISLAND), 36);
+  // A property of the whole system, not of the battery, so it belongs on this
+  // page - the battery status it replaced sits on the Akku page. The value is
+  // one word, so it reads at the same size as the SD line further down; the
+  // heading carries the meaning, the line carries "yes"/"no"/"--".
+  p->labels[SV_ISLAND] =
+      makeLabel(root, "--", &lv_font_montserrat_16_uml, uiText());
+  lv_obj_set_pos(p->labels[SV_ISLAND], sv.x0, 58);
+  lv_obj_set_width(p->labels[SV_ISLAND], sv.col1W);
   // The panel's own address on the second line: it is the one thing needed to
   // open the web interface, and the top left is where the eye starts. Without a
   // network it says so - a bare dash looks like an idle reading.
@@ -3565,34 +3570,33 @@ static void refreshCb(lv_timer_t *t) {
 
       setNum(dev.labels[DEV_CYCLES], "%.0f", s.batteryCycles);
       setNum(dev.labels[DEV_SOH], "%.1f %%", s.batterySoh);
-      setText(dev.labels[DEV_ISLAND], "%s",
-              s.islandKnown ? tr(s.islandMode ? T_D_YES : T_D_NO) : "--");
+      if (!s.haveBattery) {
+        setLabelText(dev.labels[DEV_BAT_STATUS], tr(T_D_TEND_NOBAT));
+      } else {
+        // Decoded state and raw register value on one line: "Unterspannung
+        // (0x00000200)". The hex is what makes an unexplained state readable - it
+        // is the register a support question can be asked about - and a second
+        // line for it would have to be matched up by eye. The raw value shown is
+        // the one that decided the state: the newer word when it answered, the
+        // older one otherwise.
+        char tmp[64];
+        batstatus::decode(s.batteryStatus, s.batteryStatus2, s.batW, tmp,
+                          sizeof(tmp));
+        const uint32_t raw =
+            s.batteryStatus2 ? s.batteryStatus2 : s.batteryStatus;
+        setText(dev.labels[DEV_BAT_STATUS], "%s (0x%04lX)", tmp,
+                (unsigned long)raw);
+      }
     }
   }
 
   diagPhase("gui.service");
   AppPage &sv = s_pages[PAGE_SERVICE];
-  if (sv.labels[SV_BAT_STATUS]) {
-    if (!s.haveBattery) {
-      setLabelText(sv.labels[SV_BAT_STATUS], tr(T_D_TEND_NOBAT));
-    } else if (!s.haveData) {
-      setLabelText(sv.labels[SV_BAT_STATUS], "--");
-    } else {
-      // Decoded state and raw register value on one line: "Unterspannung
-      // (0x00000200)". The hex is what makes an unexplained state readable -
-      // it is the register a support question can be asked about - and a
-      // second line for it would have to be matched up by eye.
-      char tmp[64];
-      batstatus::decode(s.batteryStatus, s.batteryStatus2, s.batW, tmp,
-                        sizeof(tmp));
-      // The raw value shown is the one that decided the state: the newer word
-      // when it answered, the older one otherwise. A device that does not
-      // report status2 therefore reads exactly as it did before.
-      const uint32_t raw =
-          s.batteryStatus2 ? s.batteryStatus2 : s.batteryStatus;
-      setText(sv.labels[SV_BAT_STATUS], "%s (0x%08lX)", tmp,
-              (unsigned long)raw);
-    }
+  if (sv.labels[SV_ISLAND]) {
+    // Island mode: a yes/no the device answers or does not. Before the first
+    // answer a dash, because "no" and "not known" are different things.
+    setLabelText(sv.labels[SV_ISLAND],
+                 s.islandKnown ? tr(s.islandMode ? T_D_YES : T_D_NO) : "--");
 
     if (!s.haveData) {
       setLabelText(sv.labels[SV_FLT_LIST], "--");

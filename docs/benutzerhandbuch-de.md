@@ -335,7 +335,8 @@ Alles zur Batterie:
   positiv ist.
 - Batterie-Temp · Kalibrierung (nächster Kalibriertermin als Datum +
   Tages-Countdown, sobald die Uhrzeit synchronisiert ist) · Zyklen ·
-  SOH (State of Health) · Inselbetrieb.
+  SOH (State of Health) · Status: dekodierter Batteriezustand, dahinter der
+  Rohwert des Registers in Klammern (nur für die Fehlersuche).
 
 <figure class="display-shot">
   <img src="../screenshots/screenshot-s6-b.png" alt="Akku-Seite im hellen Theme: Karten mit Ladezustand, Leistung, Strom und Spannung sowie Temperatur, Kalibrierung, Zyklen und Zustand">
@@ -348,11 +349,9 @@ Die einzige Seite mit Aktionen:
 
 - „Setup starten“ (rechts oben): öffnet das Konfigurationsportal (siehe
   Abschnitt 1.3).
-- Batterie-Status: decodierter Zustand, darunter die IP-Adresse des Panels —
-  die brauchen Sie, um die Web-Oberfläche im Browser zu öffnen (Kapitel 5).
-  Steht kein Netz, finden Sie dort `kein Netz`. Rechts daneben, in grauer
-  Schrift, der Rohwert des Statusregisters als Hexzahl (nur für die
-  Fehlersuche).
+- Inselbetrieb: `ja`, wenn die Anlage netzgetrennt läuft, sonst `nein`. Darunter
+  die IP-Adresse des Panels — die brauchen Sie, um die Web-Oberfläche im Browser
+  zu öffnen (Kapitel 5). Steht kein Netz, finden Sie dort `kein Netz`.
 - Störungen: decodierte Fehlermeldungen des Wechselrichters (mehrere
   können gleichzeitig aktiv sein).
 - SD-Log: Status der SD-Aufzeichnung, z. B. `SD: OK | 16,0 GB frei` —
@@ -381,7 +380,7 @@ Die einzige Seite mit Aktionen:
   etwas schaltet. Siehe Kapitel 6.
 
 <figure class="display-shot">
-  <img src="../screenshots/screenshot-s7.png" alt="Service-Seite im hellen Theme: links Setup starten und Screenshot, Batterie-Status, Störungen und SD-Log, rechts der vierstellige Code und der Schalter für das Theme, unten der Schaltausgang mit Testknopf">
+  <img src="../screenshots/screenshot-s7.png" alt="Service-Seite im hellen Theme: links Setup starten und Screenshot, Inselbetrieb, Störungen und SD-Log, rechts der vierstellige Code und der Schalter für das Theme, unten der Schaltausgang mit Testknopf">
   <figcaption>Bild 8: Die Service-Seite im hellen Theme. Sie ist die einzige Seite mit Knöpfen, und der Schalter für das Theme steht rechts unten unter dem Testknopf.</figcaption>
 </figure>
 
@@ -489,7 +488,7 @@ Monatsdatei über die SNTP-Zeit.
 
 Solange das Panel im Heimnetz ist, betreibt es auf Port 80 einen eigenen
 Webserver. Sie erreichen ihn über die IP-Adresse, die auf der Service-Seite
-unter `Batterie-Status` steht — im Beispiel `http://192.168.1.42`. Unter dem
+unter `Inselbetrieb` steht — im Beispiel `http://192.168.1.42`. Unter dem
 Namen `rct-panel.local` ist er zusätzlich erreichbar, sofern Ihr Netz solche
 Namen auflöst (das ist eine Bequemlichkeit: wenn Ihr Netz das nicht kann,
 nehmen Sie die IP-Adresse).
@@ -830,7 +829,7 @@ sich prüfen, ob am Port überhaupt etwas passiert.
 | `SD: --` auf Service-Seite | Keine Karte erkannt oder Karte gezogen; prüfen Sie die microSD im Steckplatz (**FAT32**, kein exFAT — Abschnitt 4). Ohne Karte werden die Daten bis zu 24 h im Panel gepuffert und danach nachgeschrieben. |
 | `SD: OK \| Zeilen verloren` | Der Puffer war länger voll als 24 h (Karte mehrere Tage weg) oder die Karte war voll. Die Anzahl ist die Zahl der endgültig verlorenen Zeilen. |
 | Werte auf „–“ | Wechselrichter liefert diesen Wert nicht (z. B. keine Batterie) — normal. |
-| Webseite lässt sich nicht öffnen | IP-Adresse von der Service-Seite (unter `Batterie-Status`) im Browser eintragen; steht dort `kein Netz`, ist das Panel nicht im Heimnetz. |
+| Webseite lässt sich nicht öffnen | IP-Adresse von der Service-Seite (unter der IP-Zeile) im Browser eintragen; steht dort `kein Netz`, ist das Panel nicht im Heimnetz. |
 | „Der Code stimmt nicht“ | Code von der Service-Seite; er ändert sich bei jedem Start des Panels. Antippen zieht einen neuen. |
 | Download bricht ab | Der Browser hat die Verbindung geschlossen (Ruhezustand, Netzwechsel). Der Vorgang lässt sich einfach wiederholen. |
 | `/daten` bleibt leer | Auf der Karte steht noch keine Datei — es wird erst ab dem ersten ersten Messwert alle fünf Minuten geschrieben. |
