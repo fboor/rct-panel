@@ -263,7 +263,7 @@ const char *const kLang[T_COUNT] = {
 
     // --- Anzeige: 24 h Verlauf -------------------------------------
     "Grid",                               // T_D_SER_GRID
-    "Consumption",                        // T_D_SER_CONSUMPTION
+    "Cons.",                              // T_D_SER_CONSUMPTION
     "PV",                                 // T_D_SER_PV
     "EXT",                                // T_D_SER_EXT
     "Battery",                            // T_D_SER_BATTERY

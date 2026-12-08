@@ -78,6 +78,8 @@
 #include "fonts/lv_font_montserrat_20_uml.h"
 #include "fonts/lv_font_montserrat_28_uml.h"
 
+#include "FirmwareVersion.h"
+
 // The board's geometry, in one place. Everything below that used to be a #define
 // or a literal is now a question to the board, which is what stage 5 of the
 // hardware plan asks for: placement per board, content once.
@@ -2384,12 +2386,13 @@ static void pageBuildService(AppPage *p) {
   lv_obj_set_style_text_color(bl, FLOW_WHITE, 0);
   lv_obj_center(bl);
 
-  // --- Island mode (prim_sm.island_flag) ---
-  sectionHead(tr(T_D_SV_HEAD_ISLAND), 36);
-  // A property of the whole system, not of the battery, so it belongs on this
-  // page - the battery status it replaced sits on the Akku page. The value is
-  // one word, so it reads at the same size as the SD line further down; the
-  // heading carries the meaning, the line carries "yes"/"no"/"--".
+  // --- Version (released firmware) + island mode ---
+  {
+    char ver[48];
+    snprintf(ver, sizeof(ver), "%s %s", tr(T_D_IF_SOFTWARE), RCT_FW_VERSION_FULL);
+    sectionHead(ver, 36);
+  }
+  // Island mode (prim_sm.island_flag), compact into one line: "Island: yes/no/--".
   p->labels[SV_ISLAND] =
       makeLabel(root, "--", &lv_font_montserrat_16_uml, uiText());
   lv_obj_set_pos(p->labels[SV_ISLAND], sv.x0, 58);
@@ -2398,7 +2401,7 @@ static void pageBuildService(AppPage *p) {
   // open the web interface, and the top left is where the eye starts. Without a
   // network it says so - a bare dash looks like an idle reading.
   p->labels[SV_WEB] =
-      makeLabel(root, "-", &lv_font_montserrat_14_uml, uiText());
+      makeLabel(root, "-", &lv_font_montserrat_16_uml, uiText());
   lv_obj_set_pos(p->labels[SV_WEB], sv.x0, 88);
   lv_obj_set_width(p->labels[SV_WEB], sv.webW);
 
@@ -3802,10 +3805,11 @@ static void refreshCb(lv_timer_t *t) {
   diagPhase("gui.service");
   AppPage &sv = s_pages[PAGE_SERVICE];
   if (sv.labels[SV_ISLAND]) {
-    // Island mode: a yes/no the device answers or does not. Before the first
-    // answer a dash, because "no" and "not known" are different things.
-    setLabelText(sv.labels[SV_ISLAND],
-                 s.islandKnown ? tr(s.islandMode ? T_D_YES : T_D_NO) : "--");
+    // Island mode in one line: "Island mode: yes/no/--".
+    const char *val = s.islandKnown ? tr(s.islandMode ? T_D_YES : T_D_NO) : "--";
+    char line[64];
+    snprintf(line, sizeof(line), "%s: %s", tr(T_D_SV_HEAD_ISLAND), val);
+    setLabelText(sv.labels[SV_ISLAND], line);
 
     if (!s.haveData) {
       setLabelText(sv.labels[SV_FLT_LIST], "--");
@@ -3922,7 +3926,10 @@ static void refreshCb(lv_timer_t *t) {
         static bool histAsked = false;
         if (!histAsked) {
           histAsked = true;
-          sdRequestHistory(HIST_POINTS, !graceOver);
+          // Request regardless of clock: the worker can read an existing
+          // UPT-*.csv or RCT-*.csv; waiting for time often caused "empty until
+          // reboot" after a fresh install (SD not present until after boot).
+          sdRequestHistory(HIST_POINTS, false);
         }
         const int n = sdTakeHistory(seed, HIST_POINTS);
         if (n >= 0) {
@@ -3943,7 +3950,7 @@ static void refreshCb(lv_timer_t *t) {
           }
           s_lastHistMs = millis(); // first live sample at the next interval
         } else if (n == -1) {
-          // Deferred (clock not up yet): ask again on the next tick.
+          // Deferred by worker: ask again on the next tick.
           histAsked = false;
         }
       } else if (graceOver) {
