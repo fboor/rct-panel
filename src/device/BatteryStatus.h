@@ -10,24 +10,24 @@
 //
 // status2 bits (issue 39, observed over time):
 //
-//   Bit 0  /     1 = getrennt
-//   Bit 1  /     2 = synchronisiert
-//   Bit 2  /     4 = verbindet
-//   Bit 3  /     8 = Kalibrierung, Ladephase (SOC-Ziel 100 %)
-//   Bit 8  /   256 = Balancing laeuft (Ladung auf 100 %)
-//   Bit 9  /   512 = leer / Unterspannung
-//   Bit 10 /  1024 = Kalibrierung, Entladephase (SOC-Ziel 0 %)
-//   Bit 11 /  2048 = Balancing erforderlich
-//   Bits 4..7, 12.. = undokumentiert
+//   Bit 0  /     1 = disconnected
+//   Bit 1  /     2 = synchronised
+//   Bit 2  /     4 = connecting
+//   Bit 3  /     8 = calibration, charge phase (SOC target 100 %)
+//   Bit 8  /   256 = balancing running (charge to 100 %)
+//   Bit 9  /   512 = empty / undervoltage
+//   Bit 10 /  1024 = calibration, discharge phase (SOC target 0 %)
+//   Bit 11 /  2048 = balancing required
+//   Bits 4..7, 12.. = undocumented
 //
 // bat_status carries bit 3, 9 and 10 at the same positions; there bit 11 used
 // to mean balancing while the older firmware set it. Those shared bits are
 // therefore read from either word, and bit 11 of the old word stands in for
 // bit 8 only when the device does not answer the new word at all.
 //
-// Laden/Entladen steht in keinem der beiden Register zuverlaessig; dafuer wird
-// das Vorzeichen der Batterieleistung verwendet (positiv = entlaedt), das
-// unabhaengig davon ist und ohnehin schon angezeigt wird.
+// Charge/discharge is not in either register reliably, so the sign of the
+// battery power is used (positive = discharging); it is independent of the
+// state words and is displayed anyway.
 //
 // Header-only and free of Arduino on purpose, like EventTime.h: the precedence
 // between the two words is where a plausible-looking lie comes from, so it is
@@ -89,14 +89,14 @@ inline void decode(uint32_t batStatus, uint32_t status2, float batPower,
   } else if (shared == 0) {
     set(state, sizeof(state), tr(T_D_ST_READY));
   } else {
-    // Unkonown bits set? : add raw value.
+    // Unknown bits: show the raw value instead of guessing.
     snprintf(state, sizeof(state), tr(T_D_ST_RAW),
              (unsigned long)(status2 ? status2 : batStatus));
   }
-  // Lade-/Entladerichtung aus der Leistung. Entfaellt, wenn der Zustand sie
-  // bereits nennt - "Kalibrierung (Entladephase) (entlaedt)" waere doppelt.
-  // p_acc_lp is positive while discharging (measured), so the comparison is
-  // the other way round than one would guess from the register name.
+  // Charge/discharge direction from the power, omitted when the state already
+  // names it - "Kalibrierung (Entladephase) (entlaedt)" would be a duplicate.
+  // p_acc_lp is positive while discharging (measured), the opposite of what the
+  // register name suggests.
   if (!namesPhase) {
     if (batPower > 10.0f) {
       append(state, sizeof(state), tr(T_D_ST_DISCHARGING));

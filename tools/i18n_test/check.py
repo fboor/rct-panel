@@ -150,7 +150,7 @@ def sources_without_comments():
             kept, logging = [], False
             for ln in code.splitlines():
                 if logging:
-                    # Bis zum Semikolon gehoert die Zeile noch zum Aufruf.
+                    # Up to the semicolon the line still belongs to the call.
                     logging = not ln.rstrip().endswith(";")
                     continue
                 if "Serial." in ln:

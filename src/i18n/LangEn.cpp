@@ -216,7 +216,7 @@ const char *const kLang[T_COUNT] = {
     "SD: OK | %.1f GB free",            // T_SD_FREE
     "SD: --",                            // T_SD_OK
 
-    // --- Anzeige: die Seitenüberschrift ----------------------------
+    // --- display: page headings ----------------------------------------------
     "Overview",      // T_D_HEAD_OVERVIEW
     "Energy",        // T_D_HEAD_ENERGY
     "Today",         // T_D_HEAD_HEUTE
@@ -225,12 +225,12 @@ const char *const kLang[T_COUNT] = {
     "Battery",       // T_D_HEAD_BATTERY
     "Service",       // T_D_HEAD_SERVICE
 
-    // --- Anzeige: Übersicht, die vier Zeilen unter dem Flussdiagramm ---
+    // --- display: overview, the four rows under the flow diagram ------------
     "Production",   // T_D_ROW_PRODUCTION
     "Consumption",  // T_D_ROW_CONSUMPTION
     "Battery",      // T_D_ROW_BATTERY
 
-    // --- Anzeige: was diese Zeilen gerade sagen (Portal-Tendenzwörter) ---
+    // --- display: what those rows currently say (portal tendency words) ------
     "Grid draw",    // T_D_TEND_MAINS
     "Standalone",   // T_D_TEND_SELF
     "Inactive",     // T_D_TEND_INACTIVE
@@ -241,7 +241,7 @@ const char *const kLang[T_COUNT] = {
     "Standby",      // T_D_TEND_STANDBY
     "no battery",   // T_D_TEND_NOBAT
 
-    // --- Anzeige: Energie, die fünf Zeilen und die vier Zeiträume ---
+    // --- display: energy, the five rows and the four periods -----------------
     "PV production",     // T_D_EN_PV
     "Self-consumption",  // T_D_EN_SELFUSE
     "Grid export",       // T_D_EN_EXPORT
@@ -252,7 +252,7 @@ const char *const kLang[T_COUNT] = {
     "Year",              // T_D_PER_YEAR
     "Total",             // T_D_PER_TOTAL
 
-    // --- Anzeige: Heute, die sieben Karten -------------------------
+    // --- display: Heute, the seven cards -------------------------------------
     "Produced",                // T_D_CARD_PRODUCED
     "Self-consumed",           // T_D_CARD_SELFUSE
     "Fed in",                  // T_D_CARD_FEDIN
@@ -304,7 +304,7 @@ const char *const kLang[T_COUNT] = {
     "%s (today)",        // T_D_CALIB_TODAY
     "%s (in %ld days)",  // T_D_CALIB_DAYS
 
-    // --- Anzeige: der ausgelesene Batteriezustand auf der Akku-Seite ----
+    // --- display: the decoded battery state on the Akku page ----------------
     "Ready",                    // T_D_ST_READY
     "Calibration (charge)",     // T_D_ST_CALCHARGE
     "Calibration (discharge)",  // T_D_ST_CALDISCHARGE
@@ -355,12 +355,12 @@ const char *const kLang[T_COUNT] = {
     "failed",                        // T_D_SHOT_FAILED
     "no memory",                     // T_D_SHOT_NOMEM
 
-    // --- Anzeige: die WLAN-Einrichtung als Vollbild ----------------
+    // --- display: Wi-Fi provisioning as a full screen ------------------------
     "Setup: configure Wi-Fi",  // T_D_AP_TITLE
     "Connect to the network and open\n"
     "http://192.168.4.1 in the browser", // T_D_AP_HINT
 
-    // --- Anzeige: das Statusabzeichen in der Kopfzeile -------------
+    // --- display: the status badge in the header -----------------------------
     "connecting",    // T_D_BADGE_CONNECTING
     "no data",       // T_D_BADGE_NODATA
     "live",          // T_D_BADGE_LIVE
@@ -368,7 +368,7 @@ const char *const kLang[T_COUNT] = {
     "waiting",       // T_D_BADGE_WAITING
     "asleep",        // T_D_BADGE_ASLEEP
 
-    // --- Anzeige: die 128 Fehlertexte (Bit n aus fault[0..3].flt)
+    // --- display: the 128 fault texts (bit n from fault[0..3].flt) -----------
     "TRAP triggered",                                             // T_FAULT_0
     "RTC not configurable",                                       // T_FAULT_1
     "RTC 1 Hz signal timeout",                                    // T_FAULT_2

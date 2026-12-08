@@ -118,8 +118,8 @@ static void testValueShapes() {
   check(!json::getNumber(j, lenOf(j), "d", &v),
         "Schluessel eines verschachtelten Objekts ist nicht sichtbar");
 
-  // Arrays mit Klammern in Strings: der Scanner darf sich nicht aus dem
-  // Gleichgewicht bringen lassen.
+  // Arrays with braces inside strings: the scanner must not be thrown out of
+  // balance.
   const char *k = "{\"arr\":[{\"n\":\"{\"},{\"n\":\"}\"}],\"after\":7}";
   check(json::getNumber(k, lenOf(k), "after", &v), "Ziel hinter einem Array");
   checkNear(v, 7.0, "after = 7");
@@ -134,7 +134,7 @@ static void testValueShapes() {
   checkNear(v, 25000.0, "big = 2.5E4");
 }
 
-// Was der Treiber braucht, um zu erkennen, dass ein Schluessel keine Zahl ist.
+// What the driver needs to tell that a key is not a number.
 static void testWrongTypes() {
   double v = 0;
   check(!json::getNumber(kSimStatus, lenOf(kSimStatus), "Hostname", &v),
@@ -149,7 +149,7 @@ static void testWrongTypes() {
   check(json::has(j, lenOf(j), "t"), "true als Schluessel existiert");
 }
 
-// Kaputte Eingaben dürfen den Speicher nicht hinter sich lassen.
+// Broken input must not leave memory behind.
 static void testTruncated() {
   double v = 0;
   check(!json::getNumber("", 0, "x", &v), "leeres Dokument");
@@ -166,7 +166,7 @@ static void testTruncated() {
   check(strlen(buf) < 4, "String wird abgeschnitten statt ueberlaufen");
 }
 
-// Zwei Zeichensätze, die es auf einem Geraet mit 8-Bit-Zeichenfeld gibt.
+// Two character sets that occur on a device with an 8-bit character field.
 static void testHighBytes() {
   char buf[48] = {0};
   const char *j = "{\"Name\":\"Wechselrichter \\u00fc\",\"x\":1}";
@@ -177,15 +177,13 @@ static void testHighBytes() {
   checkNear(v, 1.0, "x = 1");
 }
 
-// Ein Dokument, das der Scanner nicht lesen kann, muss die Suche beenden und
-// nicht endlos drehen. Der Treffer: ein Komma dort, wo ein Schluessel stehen
-// muss. skipValue() liest einen nackten Wert bis zum Komma und steht dann
-// wieder auf demselben Byte - die Schleife kam nie weiter. Auf dem Geraet ist
-// das keine Ausnahme, sondern eine Antwort, die nicht das ist, was der Treiber
-// erwartet: eine Fehlerseite des Geraets, ein Komma an erster Stelle, ein Wert
-// mit einfachen statt doppelten Anfuehrungszeichen. Ein Panel, das darauf
-// wartet, zeigt gar nichts mehr, also wird hier jede der Formen aufgerufen -
-// haengen wuerde den Test zum Haeenger machen, also mit einer Grenze darum.
+// A document the scanner cannot read must end the search instead of spinning.
+// The trigger: a comma where a key must stand. skipValue() reads a bare value
+// up to the comma and then stands on the same byte again - the loop never
+// advanced. On the device that is not an exception but an answer that is not
+// what the driver expects: an error page, a leading comma, a value in single
+// quotes. A panel waiting on that shows nothing at all, so every form is
+// called here - and a hang would hang the test, hence the alarm around it.
 static void testBrokenInputTerminates() {
   double v = 0;
   char buf[32] = {0};
@@ -201,8 +199,8 @@ static void testBrokenInputTerminates() {
       {"{\"a\": 1,, \"b\": 2}", "zwei Kommas"},
   };
   for (const auto &f : faelle) {
-    // getNumber, getString und has laufen ueber dieselbe Schleife; alle drei
-    // werden aufgerufen, weil jede fuer sich stehen bleiben kann.
+    // getNumber, getString and has share one loop; all three are called because
+    // each can stop on its own.
     alarm(5); // ein Hang waere ein Test ohne Ende
     (void)json::getNumber(f.json, strlen(f.json), "a", &v);
     (void)json::getString(f.json, strlen(f.json), "a", buf, sizeof(buf));

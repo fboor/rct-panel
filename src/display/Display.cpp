@@ -507,12 +507,12 @@ bool displayInit() {
   panel_cfg.timings.vsync_pulse_width = BOARD_LCD_VSYNC_PULSE_WIDTH;
   panel_cfg.timings.vsync_back_porch = BOARD_LCD_VSYNC_BACK_PORCH;
   panel_cfg.timings.vsync_front_porch = BOARD_LCD_VSYNC_FRONT_PORCH;
-  // Die Ruhepegel sind Boardeigenschaften und stehen im Boardprofil, nicht hier.
-  // Sie sind der einzige Wert, der die Farbe mitbestimmt: dieselbe Firmware zeigt
-  // am 7-Zoll-Panel mit Ruhepegel high einen Blau-, mit Ruhepegel low einen
-  // Grünstich, und der Hersteller-Demo lässt beide auf 0. Die vier Kombinationen
-  // sind zur Laufzeit umschaltbar (displaySetSyncPolarity, /api/lcd.json), weil
-  // vier Builds vier Images sind und zwei Registerbits vier Anfragen.
+  // Idle levels are board properties and live in the board profile, not here.
+  // They are the only value that changes the colour: the same firmware shows a
+  // blue cast at a high idle level and a green one at a low level on the
+  // 7-inch panel. The four combinations switch at runtime
+  // (displaySetSyncPolarity, /api/lcd.json): four builds would be four images,
+  // two register bits are four requests.
   panel_cfg.timings.flags.hsync_idle_low = BOARD_LCD_HSYNC_IDLE_LOW;
   panel_cfg.timings.flags.vsync_idle_low = BOARD_LCD_VSYNC_IDLE_LOW;
   panel_cfg.timings.flags.de_idle_high = 0;

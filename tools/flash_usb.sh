@@ -13,27 +13,16 @@
 # its boot log on the same line. esptool.py does both, which is why this is a few
 # lines and not a protocol.
 #
-# The application image goes to app0 at 0x10000, and the otadata is erased first.
+# The application image goes to app0 at 0x10000, and otadata is erased first:
 #
-# Which of the two app slots boots is not a fixed fact, it is a consequence of how the
-# firmware was last installed, and that is the whole reason this script once flashed a
-# panel three times without changing anything it could see:
+#   otadata valid   -> the bootloader follows it and boots that slot. The panel's
+#                      own OTA writes app1 at 0x710000 and selects it.
+#   otadata erased  -> the bootloader falls back to app0, where the browser
+#                      installer writes and leaves no valid selection.
 #
-#   otadata valid   -> the bootloader follows it, that slot boots. The panel's own OTA
-#                      writes the second slot and selects it, so an OTA-ed panel runs
-#                      app1 at 0x710000.
-#   otadata erased  -> the bootloader falls back to the first app slot. The browser
-#                      installer writes app0 at 0x10000 and leaves no valid selection,
-#                      so an installed panel runs app0.
-#
-# Both are measured on this panel, not inferred (2026-10-11: the release image in app0
-# ran after an install through the website; before that, with a valid selection, the
-# panel ran app1 while three writes to 0x10000 had verified byte for byte).
-#
-# So this script does what both other ways do and makes no assumption: erase the
-# selection, write app0, and the panel runs what was just written. A panel that had
-# been OTA-ed comes back to the factory slot on the next USB update - which is the
-# price of not having to ask anybody where their panel is booting from.
+# So this script makes no assumption: erase the selection, write app0, and the
+# panel runs what was just written. A panel that was OTA-ed returns to app0 on
+# the next USB update.
 #
 # The bootloader and the partition table are left alone, on purpose: this is an update
 # of a panel that is already running, and its bootloader is what hands over to the new
@@ -43,7 +32,7 @@
 #
 # No backup of the running firmware, because there is nothing to fall back to that
 # is not in the tree anyway: every image here is built from it, and a panel that
-# does not come up is flashed again rather than restored. BACKUP=pfad reads the
+# does not come up is flashed again rather than restored. BACKUP=path reads the
 # slot out first, for the one case where that is false - an image that came from
 # somewhere else and cannot be rebuilt.
 #
@@ -52,19 +41,17 @@ set -e
 
 PORT=${PORT:-/dev/ttyUSB0}
 ENV=${ENV:-esp32-s3-4848S040}
-# app0, und das otadata wird vorher geloescht - siehe den Kopf dieser Datei. Das ist
-# derselbe Weg, den der Installer nimmt, und derselbe, den die eigene OTA nimmt, wenn
-# es app1 besetzt: danach bootet der Bootloader die Adresse, in die gerade geschrieben
-# wurde.
+# app0, with otadata erased first - see the header. The browser installer and the
+# panel's own OTA take the same path when app1 is occupied: afterwards the
+# bootloader boots the address just written.
 OFFSET=${OFFSET:-0x10000}
 OTADATA=${OTADATA:-0xE000}
 OTADATA_LEN=${OTADATA_LEN:-0x2000}
-# Eine Taktstufe fuer beide Richtungen, und zwar die schnelle: das Lesen lief mit der
-# esptool-Vorgabe 115200 und brauchte fuer die 16 MB einer vollen Sicherung 148
-# Sekunden (88,8 kbit/s). Dieselbe Leitung schafft im Lesen 598,4 kbit/s, also 22
-# Sekunden fuer den App-Slot.
+# One baud rate for both directions, and the fast one: reading at esptool's
+# default 115200 took 148 s for the 16 MB of a full backup. The same line reads
+# at 598 kbit/s, 22 s for the app slot.
 BAUD=${BAUD:-921600}
-# Leer heisst: keine Sicherung. Gesetzt ist es ein Ziel, in das gelesen wird.
+# Empty means no backup. Set, it is a path the slot is read into.
 BACKUP=${BACKUP:-}
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 BIN="$ROOT/.pio/build/$ENV/firmware.bin"
@@ -84,10 +71,7 @@ if [ ! -f "$BIN" ]; then
   exit 1
 fi
 
-# ESP32-S3 for both, and the caller can still say otherwise with CHIP=. The
-# guessing this replaces took ttyUSB* for the S3 and every other port for a plain
-# ESP32 - which is the 7-inch board's port (its connector is the ESP32-S3's own
-# USB) and the one board that was left unflashable by it.
+# ESP32-S3 for both; the caller can override with CHIP=
 CHIP=${CHIP:-esp32s3}
 
 # esptool.py is a script, and whether it carries the execute bit depends on how it
@@ -104,8 +88,8 @@ echo "Offset      $OFFSET"
 echo
 
 echo "=== Boot-Auswahl zuruecksetzen ==="
-# 8 KB loeschen: danach bootet der Bootloader den ersten App-Slot, in den
-# geschrieben wird - siehe den Kopf dieser Datei.
+# Erase 8 KB: afterwards the bootloader boots the first app slot, the one written
+# below - see the header.
 esp --chip "$CHIP" --port "$PORT" --baud "$BAUD" erase_region "$OTADATA" "$OTADATA_LEN"
 echo
 
@@ -113,13 +97,11 @@ echo "=== Chip lesen ==="
 esp --chip "$CHIP" --port "$PORT" chip_id
 echo
 
-# read_flash braucht die Groesse; die des Images ist die des alten Standes
-# ebenfalls, solange niemand etwas anderes gebaut hat.
+# read_flash needs the size; the image's size is the old image's too as long as
+# nobody built a different one.
 #
-# Reihenfolge: Adresse, Groesse, Datei. Sie stand hier zwei Argumente andersherum,
-# was esptool 2.x mitgeschluckt hat und 4.x mit einem argparse-Fehler abweist - und
-# weil `set -e` gesetzt ist, brach der Flash danach ab. Die Sicherung war also nie
-# kaputt, sie hat nur nie jemanden erreicht, seit esptool 4 auf dieser Maschine liegt.
+# Order: address, size, file. The other order is rejected by esptool 4, and with
+# `set -e` the flash aborts afterwards.
 if [ -n "$BACKUP" ]; then
   if [ -f "$BACKUP" ]; then
     echo "Es gibt schon eine Sicherung: $BACKUP ($(wc -c < "$BACKUP") bytes)"
@@ -134,11 +116,8 @@ if [ -n "$BACKUP" ]; then
 fi
 
 echo "=== Schreiben ==="
-# --verify, and no ELF. esptool 4.x reads every second argument as an address, so
-# handing it the .elf after the .bin aborted the write with "Address ... must be a
-# number" - the flash never happened, and `set -e` turned that into a silent no-op
-# rather than a failed flash. The ELF was never a thing write_flash accepts; what it
-# was reaching for is --verify, which actually checks what landed.
+# --verify, and no ELF: esptool 4 reads every second argument as an address, so
+# the .elf after the .bin aborts the write. --verify checks what landed.
 esp --chip "$CHIP" --port "$PORT" --baud "$BAUD" \
         write_flash --verify "$OFFSET" "$BIN"
 echo

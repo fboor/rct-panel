@@ -78,9 +78,8 @@ static void testEmptyFront() {
   for (int i = 0; i < 8; i++) {
     r.da[i] = i >= 5; // the five oldest slots are still empty
     r.ts[i] = 1791122829u + (uint32_t)i * 300u;
-    // Halbe Schritte: im Binärsystem genau darstellbar, damit die erwartete
-    // Zeichenkette eindeutig ist - 100.0 schreibt jsonNum() als "100", weil es
-    // die Nachkommanullen abschneidet, und das gehört mit geprüft.
+    // Half steps: exactly representable in binary, so the expected string is
+    // unambiguous - jsonNum() writes 100.0 as "100" and strips trailing zeros.
     for (int k = 0; k < 6; k++) {
       r.v[i][k] = 100.0f * (float)(i + 1) + 0.5f * (float)k;
     }

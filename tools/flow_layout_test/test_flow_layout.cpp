@@ -113,10 +113,9 @@ static void testFullDeviceIsUnchanged() {
   checkEq(L.pillX[2], 322, "voll: dritte Pille bei 322");
   check(L.islandMark, "voll: Insel-Zeichen vorhanden");
   check(L.batterySoc, "voll: Ladezustand im Akku-Knoten");
-  // Die Eigenheiten des einen-Knoten-Falls: alle vier Werte sitzen wie bisher
-  // nach ihrer linken Oberkante, und das PV-Icon bleibt das 28px-Icon des
-  // Mittelpunkts (320 %) - hier ist ein 60px-Knoten, da waere eine eigene
-  // 136px-Schrift nur Speicher fuer nichts.
+  // The one-node case: all four values sit by their top-left edge, and the PV
+  // icon stays the 28 px icon of the centre (320 %) - a dedicated font for the
+  // 60 px node would only cost memory.
   check(!L.pvIcoNative, "voll: das 28px-Icon, wie der Mittelpunkt es auch hat");
   check(!L.valPv.centreY && L.valPv.w == ui().flow.valW,
         "voll: PV-Wert wie die anderen drei");
@@ -365,8 +364,8 @@ static void testWithoutHouseMeter() {
   // that is what the house uses as well.
   check(!L.pvIcoNative,
         "ohne Hauszaehler: mit Akku und Netz das 28px-Icon wie im vollen Bild");
-  // Nur der eine Knoten rueckt ab: bei einem Akku darunter waere eine andere
-  // Mitte genau der Fehler, den diese Aenderung sonst wiederholt.
+  // Only the one node moves: with a battery below, a different centre would be
+  // exactly the error this change avoids.
   check(L.pv.y == ui().flow.hubY, "ohne Hauszaehler: mit Akku in der Zeile geblieben");
   check(L.valPv.x == ui().flow.hubX + ui().flow.hubValDx - ui().flow.valW / 2 &&
         L.valPv.y == ui().flow.hubY + ui().flow.hubValDy,
@@ -468,10 +467,10 @@ static void testUnknownCaps() {
 static void testPillGeometry() {
   for (int n = 1; n <= 3; n++) {
     int16_t erste = 0, letzte = 0;
-    // Die Bitreihenfolge ist Produktion, Haus, Akku; fuer die Geometrie zaehlt
-    // nur, wie viele es sind. Also: alle drei, zwei (Haus+Akku) oder eine.
-    // Erzeugung gibt es immer, also sind es drei Pillen bei allem, zwei bei
-    // Haus oder Akku und eine bei der blossen Erzeugung.
+    // Bit order is production, house, battery; geometry only counts how many
+    // there are: all three, two (house+battery) or one. Production is always
+    // present, so three pills for everything, two for house or battery, one for
+    // production alone.
     const DeviceCaps c = (n == 3)   ? capsOf(true, true, true)
                                   : (n == 2 ? capsOf(true, false, false)
                                             : capsOf(false, false, false));
@@ -496,8 +495,8 @@ static void testPillGeometry() {
              n);
     checkEq(ui().flow.pageW - letzte, rand, msg);
   }
-  // Und der Sonderfall, den es vorher nie gab: mit drei Pillen ist der Rand 6,
-  // was die Zahl im Kommentar über den Steckplatz ist.
+  // The special case: with three pills the margin is 6, the number in the
+  // comment above the slot.
   checkEq(ui().flow.pageW - (6 + 3 * ui().flow.pillW + 2 * ui().flow.pillGap), 6,
           "drei Pillen fuellen die Seite mit 6 px Rand");
 }
@@ -604,38 +603,34 @@ static void testNetzEinRichtung() {
 
 // What the three buttons say, from what is DRAWN.
 //
-// The old rule read the meters itself and was wrong twice, both MEASURED on the panel on
-// 2026-10-19: a household meter 15 W under zero said "Export" with no line drawn, and a
-// meter importing 40 W said "Bezug" while the panels covered the house. So every case
-// here is phrased as a question about the page - which line is lit - and not about a
-// meter value, because that is the only form in which the two can be compared.
+// Every case is phrased as a question about the page - which line is lit - and
+// not about a meter value: the two can only be compared in the drawn form.
 static void testDieKnoepfe() {
-  // Nichts gezeichnet, nichts gesagt. Der Haushalt verbraucht, aber keine der vier
-  // Zufuhrlinien traegt: das ist der Fall, in dem die vier Messungen nicht aufgehen, und
-  // die Zahl am Hausknoten ist in dem Moment leer.
+  // Nothing drawn, nothing said: the household consumes but none of the four
+  // supply lines carries, so the four measurements do not add up and the number
+  // at the house node is empty.
   {
     const FlowButtons b = flowButtons(false, false, false, false, false, false, false, false);
     check(!b.erzeugungSagt, "Knopf: ohne PV-Linie keine Erzeugung");
     check(b.haus == FLOW_HAUS_OHNE_QUELLE, "Knopf: Verbrauch ohne Linie hat keine Quelle");
     check(!b.akkuLaedt && !b.akkuEntlaedt, "Knopf: ohne Akkulinie kein Laden und kein Entladen");
   }
-  // Der gemeldete Fall: der Haushaltszaehler 15 W unter null. Die Exportlinie braucht
-  // 30 W und die Vorzeichen des Netzzaehlers, also ist sie nicht gezeichnet - und der
-  // Knopf sagt jetzt auch nicht "Export".
+  // Household meter 15 W below zero: the export line needs 30 W and the meter
+  // sign, so it is not drawn - and the button does not say "Export" either.
   {
     const FlowButtons b = flowButtons(true, true, false, false, false, true, false, true);
     check(b.haus == FLOW_HAUS_OHNE_QUELLE,
           "Knopf: -15 W am Haushalt ohne Exportlinie ist kein Export");
   }
-  // Dieselbe Lage mit gezeichneter Exportlinie: dann Export, und die beiden stimmen.
+  // Same situation with a drawn export line: then export, and both agree.
   {
     const FlowButtons b = flowButtons(true, true, true, false, true, false, false, true);
     check(b.haus == FLOW_HAUS_EXPORT, "Knopf: gezeichnete Exportlinie ist Export");
     check(b.akkuEntlaedt, "Knopf: die Akkuspur traegt, also Entladen");
   }
-  // Bezug: der Zaehler zeigt 40 W Import, die Panels decken das Haus - also ist die
-  // Bezugslinie nicht gezeichnet (sie traegt den Anteil des Netzes am Haus, und der ist
-  // null), und der Knopf sagt nicht "Bezug", sondern "unabhaengig".
+  // Import: the meter shows 40 W, the panels cover the house - so the import
+  // line is not drawn (it carries the grid's share of the house, which is zero)
+  // and the button says "unabhaengig", not "Bezug".
   {
     const FlowButtons b = flowButtons(true, true, true, false, false, true, false, true);
     check(b.haus == FLOW_HAUS_SELBST, "Knopf: ohne Bezugslinie unabhaengig, nicht Bezug");
@@ -644,29 +639,29 @@ static void testDieKnoepfe() {
     const FlowButtons b = flowButtons(true, false, true, true, false, false, false, false);
     check(b.haus == FLOW_HAUS_NETZ, "Knopf: gezeichnete Bezugslinie ist Bezug");
   }
-  // Laden hat Vorrang vor Entladen: ein Akku, der aus den Panels laedt und ins Haus
-  // entlaedt, wird als ladend gezeigt - so auch das Diagramm.
+  // Charging wins over discharging: a battery that charges from the panels and
+  // discharges into the house counts as charging, as in the diagram.
   {
     const FlowButtons b = flowButtons(true, true, true, true, false, true, true, true);
     check(b.akkuLaedt && !b.akkuEntlaedt, "Knopf: laden schlaegt entladen");
     check(b.haus == FLOW_HAUS_NETZ, "Knopf: mit Bezugslinie ist die Versorgung vom Netz");
   }
-  // Der gemeldete Fall vom 2026-10-19: Haus mit Erzeugung, Akku laedt mit 45 W. Die
-  // Speiche zwischen Haus und Akku ist eine Linie, aber zwei Richtungen - sie leuchtet,
-  // weil der Haushalt in den Akku speist, und der Pfeil zeigt zum Akku. Ein Knopf, der
-  // beides als "die Linie traegt" zusammenfasste, sagte "Entladen". Die Richtung ist
-  // hier also schon entschieden, bevor der Knopf etwas aus ihr macht.
+  // House with production, battery charging at 45 W. The link between house and
+  // battery is one line but two directions - it is lit because the household
+  // feeds the battery, and the arrow points at the battery. A button that
+  // collapsed both into "the line carries" would say "Entladen"; the direction
+  // is decided before the button uses it.
   {
     const FlowButtons b = flowButtons(true, true, false, false, false, false, true, false);
     check(b.akkuLaedt && !b.akkuEntlaedt, "Knopf: der Haushalt laedt den Akku");
   }
-  // Und dieselbe Speiche in der anderen Richtung: der Akku versorgt das Haus.
+  // The same link in the other direction: the battery supplies the house.
   {
     const FlowButtons b = flowButtons(true, true, true, false, false, true, false, true);
     check(b.akkuEntlaedt && !b.akkuLaedt, "Knopf: der Akku versorgt das Haus");
   }
-  // Erzeugung: das Wort erscheint mit der PV-Linie, und orange, wenn das Haus mehr
-  // braucht als die Panels machen.
+  // Production: the word appears with the PV line, and orange when the house
+  // needs more than the panels deliver.
   {
     const FlowButtons b = flowButtons(true, true, true, true, false, true, true, false);
     check(b.erzeugungSagt && b.erzeugungDeckt, "Knopf: Panels decken das Haus");

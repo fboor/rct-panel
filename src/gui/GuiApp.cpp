@@ -2039,8 +2039,8 @@ static void serviceRelayState() {
     setTextColor(st, COL_MUTED);
     return;
   }
-  // "AN" / "AUS" in beiden Zeilen darunter: der Test und die Funktion zeigen
-  // fuer denselben Zustand immer dasselbe Wort.
+  // "AN" / "AUS" on both rows below: test and function always use the same
+  // word for the same state.
   const char *on = tr(T_D_OUT_ON);
   const char *off = tr(T_D_OUT_OFF);
   if (relayTestRunning()) {
@@ -2356,9 +2356,9 @@ static void pageBuildService(AppPage *p) {
   lv_obj_set_style_pad_hor(btn, 8, 0);
   lv_obj_add_event_cb(btn, serviceSetupCb, LV_EVENT_CLICKED, nullptr);
   lv_obj_t *bl = lv_label_create(btn);
-  // Symbol plus Text. Das Symbol ist ein Zeichen der Schrift und kein Wort, es
-  // kann also nicht Teil des Tabelleneintrags sein - es wird hier vorgesetzt.
-  // LVGL kopiert den Text in das Label, der Puffer darf ein lokaler sein.
+  // Symbol plus text: the symbol is a glyph, not a word, so it cannot be part
+  // of the table entry and is prefixed here. LVGL copies the text into the
+  // label, so the buffer may be local.
   char blBuf[48];
   snprintf(blBuf, sizeof(blBuf), LV_SYMBOL_WIFI "%s", tr(T_D_BTN_SETUP));
   lv_label_set_text(bl, blBuf);
@@ -2501,10 +2501,10 @@ static void pageBuildService(AppPage *p) {
   // tappable row for the same reason they sit side by side on the web page:
   // the threshold belongs to the function.
   (void)sectionHead(tr(T_D_SV_HEAD_OUTPUT), 198, sv.col2X);
-  // "Aus" ist nur, was die Zeile vor dem ersten Durchlauf zeigt, in dem die
-  // gespeicherte Funktion gelesen wurde; danach traegt sie die Funktion selbst.
-  // Weisse Schrift aus demselben Grund wie die Code-Zeile darüber: die Zeile hat
-  // COL_BAR als eigene Flaeche und die ist in beiden Themes dunkel.
+  // "Aus" is only what the row shows before the first pass reads the stored
+  // function; after that it names the function itself. White text for the same
+  // reason as the code row above: the row has COL_BAR as its own surface, which
+  // is dark in both themes.
   p->labels[SV_RELAY] = makeLabel(root, relayModeName(RelayMode::Off),
                                    &lv_font_montserrat_14_uml, FLOW_WHITE);
   lv_obj_set_pos(p->labels[SV_RELAY], sv.col2X, 220);
@@ -3420,30 +3420,28 @@ static void refreshCb(lv_timer_t *t) {
     // on this device is the driver's to say (see DeviceSemantics), and the day
     // figures have to agree with the energy page for the same day.
     //
-    // Eigenverbrauch = Verbrauch minus Netzbezug, wie auf der Energie-Seite:
-    // was das Haus ueber die Zeit genommen hat und nicht aus dem Netz bekommen
-    // ist - direkt aus den Strings oder aus dem Akku. Gezaehlt wird beim
-    // Entladen und nicht beim Laden: was heute geladen wird, ist morgen
-    // Verbrauch, und die beiden Tage sollen nicht verschiedene Geschichten
-    // ueber dieselbe Kilowattstunde erzaehlen (Entscheidung des Nutzers).
+    // Self-consumption = consumption minus grid draw, as on the energy page:
+    // what the house took over time and did not take from the grid, directly
+    // from the strings or from the battery. Counted while discharging, not while
+    // charging: what is charged today is consumption tomorrow, and the two days
+    // should not tell different stories about the same kilowatt hour.
     const PeriodValues day = rulePeriod(s, 0);
     float gen = day.genWh;         // Erzeugt
     float feed = day.feedWh;       // Eingespeist, als Betrag
     float consumed = day.houseWh;  // Verbrauch
     float gridIn = day.gridDrawWh; // Bezug (grid draw)
     float selfUse = day.ownWh;     // Eigenverbrauch, nie negativ
-    // Autarkie = Eigenverbrauch / Verbrauch, also dasselbe wie
-    // 1 - Bezug / Verbrauch. Ohne Verbrauch gibt es keine Quote - und ohne
-    // Verbrauchszaehler schon gar nicht.
+    // Autarky = self-consumption / consumption, the same as 1 - grid draw /
+    // consumption. No consumption means no ratio, and no consumption meter means
+    // none at all.
     const bool ownOk = ruleOwnKnown(s);
     float autarkie = consumed > 0.0f ? selfUse / consumed * 100.0f : NAN;
     if (autarkie < 0.0f) autarkie = 0.0f;
-    // Eigenverbrauchsquote = Eigenverbrauch / (Eigenverbrauch +
-    // Einspeisung): von allem, was die Anlage dem Haus oder dem Netz gegeben
-    // hat, wie viel im Haus blieb. Die Ladung des Akkus gehoert in keines von
-    // beidem, und soll die Quote nicht verschlechtern. Begrenzt auf [0, 100],
-    // weil nach einem Geraete-Neustart die Zaehler kurz phasenversetzt laufen
-    // (daher die Klammer in rulePeriod).
+    // Self-consumption ratio = self-consumption / (self-consumption + export):
+    // of everything the system gave to the house or the grid, how much stayed in
+    // the house. Battery charging belongs to neither and must not worsen the
+    // ratio. Clamped to [0, 100] because after a device restart the counters run
+    // briefly out of phase (hence the bracket in rulePeriod).
     float evb = NAN;
     if (selfUse + feed > 0.0f) {
       evb = selfUse / (selfUse + feed) * 100.0f;
@@ -3742,10 +3740,10 @@ static void refreshCb(lv_timer_t *t) {
       if (s_lastHistMs == 0 || now - s_lastHistMs >= HIST_INTERVAL_MS) {
         s_lastHistMs = now;
         float v[HIST_SERIES] = {0.0f};
-        // Netz, Haus, beide Generatoren, externer Ertrag, Akku, Ladezustand -
-        // die sechs Reihen des Verlaufs in der Reihenfolge des Diagramms. Die
-        // Rechnung liegt in Rules.h; der Verlauf aus dem CSV rechnet dieselbe
-        // Regel noch einmal, aus den Differenzen statt aus den Zählern.
+        // Grid, house, both generators, external yield, battery, state of charge
+        // - the six history series in diagram order. The arithmetic lives in
+        // Rules.h; the CSV history recomputes the same rule from the differences
+        // instead of the counters.
         ruleChartSample(s, s.lastUpdateMs, v);                                     // SOC %
         // Wall clock if it is up, else 0. A 0 timestamp disables gap detection
         // for this sample rather than inventing a time: before SNTP there is

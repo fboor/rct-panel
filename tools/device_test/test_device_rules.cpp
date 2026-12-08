@@ -565,11 +565,10 @@ static void testEinspeisung() {
     const float erzeugung = c.pv < einspeisung ? c.pv : einspeisung;
     checkNear(f.pvToGrid, erzeugung,
               "Regel 1: die Panels speisen ein, solange sie so viel erzeugen");
-    // Regel 2 als Aussage über jeden Fall: der Akku speist nie ein. Nur eine
-    // Sonderlage - die Kalibrierung, in der der Wechselrichter den Akku absichtlich
-    // entlaedt - darf das, und die Firmware liest diesen Zustand noch nicht (OID
-    // 0x70A2AF4F liegt im Treiber, wird aber nicht ausgewertet). Bis dahin bleibt die
-    // Luecke, statt einen Pfeil zu zeichnen, den niemand gemessen hat.
+    // Rule 2 for every case: the battery never exports. The one exception - the
+    // calibration in which the inverter discharges the battery on purpose - is
+    // not read yet (OID 0x70A2AF4F is in the driver but not evaluated), so the
+    // gap stays instead of drawing an arrow nobody measured.
     checkNear(f.battToGrid, 0.0f, "Regel 2: der Akku speist nicht ein");
   }
 
@@ -658,21 +657,18 @@ static void testPanelExportNacht() {
   }
 }
 
-// Der Akku gibt mehr her, als das Haus nimmt, und der Zaehler sieht nichts. Das ist der
-// Fall, der auf dem Panel als "Einspeisung aus dem Akku" ankam: der untere rechte
-// Bogen leuchtete samt Pfeilspitze, obwohl kein Zaehler eine Einspeisung gemessen hatte.
+// The battery delivers more than the house takes and the meter sees nothing.
 //
-// Warum ein Ueberschuss keine Einspeisung ist: ein verlustbehaftetes System verliert
-// zwischen Akku, Wechselrichter und Hausleitung einige Prozent, und die vier Werte
-// kommen nicht gleichzeitig herein. Der Ueberschuss des Akkus ueber das Haus ist
-// deshalb der Normalfall eines Systems, das arbeitet. Einspeisung liegt vor, wenn der
-// Zaehler sie misst - und der Zaehler bestimmt auch ihre Groesse.
+// Why an excess is not export: a system with losses loses a few percent between
+// battery, inverter and house line, and the four values do not arrive at the
+// same time. The battery's excess over the house is the normal case of a system
+// that works. Export happens when the meter measures it - and the meter also
+// determines its size.
 //
-// Die Faelle hier bilanzieren deshalb absichtlich nicht (die 200 W Verlust haben keine
-// Entsprechung in einem anderen Feld): sie zu zeichnen waere die Behauptung, sie
-// gingen ins Netz.
+// These cases deliberately do not balance (the 200 W loss has no counterpart in
+// another field): drawing them would claim they went to the grid.
 static void testVerlusteSindKeineEinspeisung() {
-  // 700 W aus dem Akku, 500 W ins Haus, der Zaehler bei 0: 200 W Verlust.
+  // 700 W from the battery, 500 W into the house, the meter at 0: 200 W loss.
   {
     DeviceState s = flowState(0.0f, 500.0f, 700.0f, 0.0f);
     const FlowSplit f = ruleFlowSplit(s);
@@ -680,11 +676,9 @@ static void testVerlusteSindKeineEinspeisung() {
     checkNear(f.battToGrid, 0.0f, "Verlust: der Zaehler misst keine Einspeisung");
     checkNear(f.pvToGrid, 0.0f, "Verlust: die Panels erzeugen nichts");
   }
-  // Der gemeldete Fall vom 18.10.2026, 1:1 die Zahlen: 300 W Panels, Haus 400 W,
-  // Akku +200 W, der Zaehler sieht 100 W Einspeisung. Die Panels erzeugen dreimal so
-  // viel wie die Einspeisung, also speisen die Panels ein und der Akku nicht; er
-  // versorgt das Haus. Das war der Zustand, in dem der untere rechte Bogen fuer
-  // 100 W leuchtete, die kein Zaehler dem Akku zugeschrieben hatte.
+  // 300 W panels, house 400 W, battery +200 W, meter reads 100 W export: the
+  // panels produce three times the export, so the panels export and the battery
+  // does not; it supplies the house.
   {
     DeviceState s = flowState(300.0f, 400.0f, 200.0f, -100.0f);
     const FlowSplit f = ruleFlowSplit(s);
@@ -694,10 +688,10 @@ static void testVerlusteSindKeineEinspeisung() {
     checkNear(f.battToHouse, 200.0f, "gemeldet: der Akku deckt die restlichen 200 W");
     checkFlowBalanced(s, "gemeldeter Fall");
   }
-  // Der Fall, in dem die Messungen aufgehen und der Akku trotzdem speisen wuerde:
-  // 700 W aus dem Akku, 500 W ins Haus, 200 W gemessene Einspeisung und keine Panels.
-  // Der Akku ist damit der letzte Baustein, und im Normalfall speist er nicht - also
-  // bleibt die Einspeisung ohne Quelle im Bild, statt einen Bogen zu zeichnen.
+  // The case where the measurements add up and the battery would still export:
+  // 700 W from the battery, 500 W into the house, 200 W measured export and no
+  // panels. The battery is the last contributor, and it normally does not export
+  // - so the export stays without a source in the drawing.
   {
     DeviceState s = flowState(0.0f, 500.0f, 700.0f, -200.0f);
     const FlowSplit f = ruleFlowSplit(s);

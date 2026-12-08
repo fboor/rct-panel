@@ -94,8 +94,8 @@ int main() {
 #endif
   }
 
-  // Die Fehlerliste braucht ihren Zeilenumbruch am Ende: ohne ihn laeuft der
-  // naechste Text an den vorherigen ("F1 textF2 text").
+  // The fault list needs its line break at the end: without it the next text
+  // runs into the previous one ("F1 textF2 text").
   {
     const char *line = tr(T_D_FAULT_LINE);
     const std::size_t n = std::strlen(line);
@@ -106,9 +106,8 @@ int main() {
     }
   }
 
-  // Die 128 Fehlertexte werden als T_FAULT_0 + bit angesprochen. Das geht nur,
-  // solange sie ohne Luecke aufeinander folgen - ein eingeschobener ID
-  // verschiebt sonst jedes Bit auf einen anderen Text.
+  // The 128 fault texts are addressed as T_FAULT_0 + bit. That works only while
+  // they follow without a gap - an inserted ID shifts every bit to another text.
   {
     if ((int)T_FAULT_127 - (int)T_FAULT_0 != 127) {
       fail("Fehlertexte", "Luecke zwischen T_FAULT_0 und T_FAULT_127");

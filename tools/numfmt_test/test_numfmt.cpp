@@ -172,8 +172,8 @@ int main() {
     expect(b, langK("5,75 kW"), "5750 W");
     fmtPower(b, sizeof(b), 12345.0f);
     expect(b, langK("12,35 kW"), "12345 W runden auf zwei Stellen");
-    // Das Vorzeichen bleibt oberhalb der Grenze: negativ heisst hier Bezug, und
-    // das ist eine Information, keine Rundung.
+    // The sign survives above the limit: negative means grid draw here, and
+    // that is information, not rounding.
     fmtPower(b, sizeof(b), -810.0f);
     expect(b, punkt("-810 W"), "negativ bleibt negativ");
     fmtPower(b, sizeof(b), -5750.0f);

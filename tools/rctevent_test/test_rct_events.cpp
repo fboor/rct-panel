@@ -321,7 +321,7 @@ static void testUnbekannterTyp() {
   e[1].value2 = 0;
   const size_t len = buildPayload(pl, 999, e, 2, true);
   checkEq(t.decode(pl, len), 2, "unbekannter Typ: trotzdem aufgenommen");
-  // Sortiert wird nach Zeit, nicht nach Typ: der zweite Eintrag ist der neuere.
+  // Sorted by time, not by type: the second entry is the newer one.
   checkEq(t.at(0).type, 0x7f, "unbekannter Typ: der neuere steht vorn");
   checkEq(t.at(1).type, 200, "unbekannter Typ: 200 bleibt 200");
 }
@@ -342,28 +342,25 @@ static void testGleicheArtZweimal() {
   const size_t len = buildPayload(pl, 999, e, 2, true);
   checkEq(t.decode(pl, len), 2, "gleiche Art: zwei Eintraege");
   checkEq(t.size(), 2, "gleiche Art: Groesse");
-  // Gleiche Sekunde, gleiche Art: da gibt es keine Reihenfolge zu messen. Die
-  // Liste haelt die, die das Geraet zuerst geschickt hat - und das ist die
-  // einzige Aussage, die hier etwas waere.
+  // Same second, same type: there is no order to measure. The list keeps the
+  // one the device sent first - the only statement this can make.
   checkEq(t.at(0).value1, 0x41A00000, "gleiche Art: die zuerst gesendete vorn");
   checkEq(t.at(1).value1, 0x41B00000, "gleiche Art: die zweite dahinter");
 }
 
-// --- die Zeitregeln des Eintrags (src/device/EventTime.h) --------------------
+// --- the entry's time rules (src/device/EventTime.h) -------------------------
 //
-// Sie stehen in einem eigenen Kopf, weil zwei Stellen sie brauchen - der
-// Serienlog und die Seite /ereignisse - und sie sind die einzige Stelle, an der
-// aus einer Zahl des Eintrags etwas wird, das plausibel aussieht und falsch
-// ist: aus einem Objektbezeichner wird "00:12:34", aus einer Uhr, die noch
-// nicht gestellt war, wird "1970-01-01".
+// They live in their own header because two places need them - the serial log
+// and the /ereignisse page - and they are the only place where a number from
+// the entry becomes something that looks plausible and is wrong: an object
+// identifier becomes "00:12:34", an unset clock becomes "1970-01-01".
 static void testDauer() {
   uint32_t d = 12345;
   check(eventtime::durationSeconds(1700000000u, 1700000060u, d),
         "Dauer: 60 s erkannt");
   checkEq(d, 60, "Dauer: 60 s");
-  // Gleiche Zeit ist eine Dauer von null Sekunden und keine fehlende: das
-  // Geraet schreibt ein einmaliges Ereignis mit Ende 0, nicht mit Ende gleich
-  // Anfang.
+  // Same time is a duration of zero seconds, not a missing one: the device
+  // writes a one-off event with end 0, not with end equal to start.
   check(eventtime::durationSeconds(1700000000u, 1700000000u, d),
         "Dauer: gleiche Zeit ist 0 s");
   checkEq(d, 0, "Dauer: gleiche Zeit ist 0 s lang");
@@ -376,11 +373,11 @@ static void testDauer() {
   checkEq(d, 86399, "Dauer: 23:59:59");
   check(!eventtime::durationSeconds(1700000000u, 1700086400u, d),
         "Dauer: ein ganzer Tag ist keine");
-  // Ein Objektbezeichner, wie ihn die Parameteraenderung an dieser Stelle
-  // traegt: gross und positiv, die Differenz ist deshalb negativ.
+  // An object identifier as the parameter change here carries it: large and
+  // positive, so the difference is negative.
   check(!eventtime::durationSeconds(1700000000u, 939222474u, d),
         "Dauer: Objektbezeichner ist keine");
-  // Und die ersten Sekunden nach einem Neustart, bevor die Uhr steht.
+  // And the first seconds after a restart, before the clock is set.
   check(!eventtime::durationSeconds(3600u, 3660u, d),
         "Dauer: ohne gestellte Uhr keine");
 }

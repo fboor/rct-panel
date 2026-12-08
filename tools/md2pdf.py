@@ -79,25 +79,24 @@ figure.ports-shot { margin: 10pt 0 12pt 0; page-break-inside: avoid;
 figure.ports-shot img { width: 90%; }
 figure.ports-shot figcaption { font-size: 9pt; color: #5a6672;
   margin-top: 4pt; }
-/* Kantenansicht: breite Zeichnung mit feiner Beschriftung, darum fast
-   vollbreit - bei 58 % war der Kleinsatz unter 5 pt und unlesbar. */
+/* Edge view: wide drawing with fine labels, so nearly full width. */
 figure.board-shot { margin: 8pt 0 10pt 0; page-break-inside: avoid;
   text-align: center; }
 figure.board-shot img { width: 92%; border: 0.7pt solid #c5cdd5;
   border-radius: 3pt; }
 figure.board-shot figcaption { font-size: 9pt; color: #5a6672;
   margin-top: 3pt; }
-/* Screenshot eines Browserfensters: schmaler, damit die Hoehe auf der Seite
-   bleibt, und mit einem feinen Rahmen, damit das Bild als Fenster lesbar ist. */
+/* Browser window shot: narrower so the height stays on the page, with a thin
+   border so the image reads as a window. */
 figure.web-shot { margin: 8pt 0 10pt 0; page-break-inside: avoid;
   text-align: center; }
 figure.web-shot img { width: 74%; border: 0.7pt solid #c5cdd5;
   border-radius: 3pt; }
 figure.web-shot figcaption { font-size: 9pt; color: #5a6672;
   margin-top: 4pt; }
-/* Foto einer Displayseite: quadratisch. 60 mm, damit die Beschriftung im Bild
-   lesbar bleibt und zwei Bilder nebeneinander (Uebersicht dunkel und hell)
-   mit je 4 mm Abstand trotzdem auf die 180 mm Textbreite passen. */
+/* Display page photo: square. 60 mm so the caption inside the image stays
+   readable and two side by side still fit the 180 mm text width with 4 mm
+   between them. */
 figure.display-shot { margin: 8pt 0 10pt 0; page-break-inside: avoid;
   text-align: center; }
 figure.display-shot img { width: 60mm; border: 0.7pt solid #c5cdd5;

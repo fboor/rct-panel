@@ -79,7 +79,7 @@ const UiLayout kGuition4848S040 = {
         /* pillH */ 34,
         /* pillGap */ 6,
         /* pillY */ 318,
-        /* pillDY */ 0,      // eine Reihe: alle drei auf pillY
+        /* pillDY */ 0,      // one row: all three at pillY
         /* pageW */ 480,
         /* flowY */ 20,
         /* flowH */ 288,
@@ -318,14 +318,13 @@ const UiLayout kBreit800x480 = [] {
   // buttons. The buttons grow because the widest of them grows room for: "Test: 5 s an,
   // 5 s aus" needs 176 px at the 16 px font, which 160 leaves to chance.
   l.service.x0 = 20;
-  // Die linke Spalte bis zur Mitte des Spalts: 20 + 500 = 520, der Spalt ist
-  // 460..580. MEASURED am Panel.
+  // Left column up to the middle of the gap: 20 + 500 = 520, the gap is
+  // 460..580 (measured on the panel).
   l.service.col1W = 500;
   l.service.webW = 260;
   l.service.faultW = 500;
-  // 58 Zeichen: der laengste Stoerungstext ist 52, mit Nummer 56, und 58 * 8.4
-  // = 487 px passen in faultW. Vorher 38 - die Grenze hat umgebrochen, nicht
-  // faultW.
+  // 58 characters: the longest fault text is 52, 56 with its number, and
+  // 58 * 8.4 = 487 px fit into faultW. At 38 the text wrapped, not faultW.
   l.service.faultChars = 58;
   l.service.col2X = 580;
   l.service.col2W = 200;

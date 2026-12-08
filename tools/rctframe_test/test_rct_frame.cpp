@@ -230,8 +230,8 @@ static void testZuLang() {
   checkEq(feedAll(rx, wire, n), rctframe::kTooLong, "zu lang: wird verworfen");
   check(!rx.complete(), "zu lang: nichts vollstaendig");
   checkEq(rx.payloadLen(), 0, "zu lang: keine Nutzlast");
-  // Was verworfen wurde, steht noch da - sonst sagt die Meldung nur "passte
-  // nicht", und die Groesse ist das einzige, was man dann wissen will.
+  // What was dropped stays readable: the message alone only says "did not fit",
+  // and the size is the only thing one wants to know then.
   checkEq(rx.droppedCommand(), 0x06, "zu lang: Befehl bleibt lesbar");
   checkEq(rx.droppedLength(), 28, "zu lang: Laenge bleibt lesbar");
 

@@ -231,7 +231,7 @@ enum LangId : int {
   T_SD_FREE,
   T_SD_OK,
 
-  // --- Anzeige: die Seitenüberschrift --------------------------------------
+  // --- display: page headings ----------------------------------------------
   T_D_HEAD_OVERVIEW,
   T_D_HEAD_ENERGY,
   T_D_HEAD_HEUTE,
@@ -240,12 +240,12 @@ enum LangId : int {
   T_D_HEAD_BATTERY,
   T_D_HEAD_SERVICE,
 
-  // --- Anzeige: Übersicht, die vier Zeilen unter dem Flussdiagramm ---------
+  // --- display: overview, the four rows under the flow diagram ------------
   T_D_ROW_PRODUCTION,
   T_D_ROW_CONSUMPTION,
   T_D_ROW_BATTERY,
 
-  // --- Anzeige: was diese Zeilen gerade sagen (Portal-Tendenzwörter) -------
+  // --- display: what those rows currently say (portal tendency words) ------
   T_D_TEND_MAINS,   // the house draws from the grid
   T_D_TEND_SELF,    // the house runs on its own
   T_D_TEND_INACTIVE, // PV below 20 W: the panels are not producing
@@ -256,7 +256,7 @@ enum LangId : int {
   T_D_TEND_STANDBY,
   T_D_TEND_NOBAT,
 
-  // --- Anzeige: Energie, die fünf Zeilen und die vier Zeiträume ------------
+  // --- display: energy, the five rows and the four periods -----------------
   T_D_EN_PV,
   T_D_EN_SELFUSE,
   T_D_EN_EXPORT,
@@ -267,7 +267,7 @@ enum LangId : int {
   T_D_PER_YEAR,
   T_D_PER_TOTAL,
 
-  // --- Anzeige: Heute, die sieben Karten -----------------------------------
+  // --- display: Heute, the seven cards -------------------------------------
   T_D_CARD_PRODUCED,
   T_D_CARD_SELFUSE,
   T_D_CARD_FEDIN,
@@ -319,7 +319,7 @@ enum LangId : int {
   T_D_CALIB_TODAY,
   T_D_CALIB_DAYS,
 
-  // --- Anzeige: der ausgelesene Batteriezustand auf der Akku-Seite --------
+  // --- display: the decoded battery state on the Akku page ----------------
   T_D_ST_READY,
   T_D_ST_CALCHARGE,
   T_D_ST_CALDISCHARGE,
@@ -370,11 +370,11 @@ enum LangId : int {
   T_D_SHOT_FAILED,
   T_D_SHOT_NOMEM,
 
-  // --- Anzeige: die WLAN-Einrichtung als Vollbild --------------------------
+  // --- display: Wi-Fi provisioning as a full screen ------------------------
   T_D_AP_TITLE,
   T_D_AP_HINT,
 
-  // --- Anzeige: das Statusabzeichen in der Kopfzeile -----------------------
+  // --- display: the status badge in the header -----------------------------
   T_D_BADGE_CONNECTING,
   T_D_BADGE_NODATA,
   T_D_BADGE_LIVE,
@@ -382,10 +382,9 @@ enum LangId : int {
   T_D_BADGE_WAITING,
   T_D_BADGE_ASLEEP, // the device is off on purpose; hours of silence are normal
 
-  // --- Anzeige: die 128 Fehlertexte (Bit n aus fault[0..3].flt)
-  // Der Index ist das Bit, nach dem der Wechselrichter meldet:
-  // serviceFaultText() holt T_FAULT_0 + n, die Reihenfolge hier ist
-  // also die Reihenfolge der Bits.
+  // --- display: the 128 fault texts (bit n from fault[0..3].flt)
+  // The index is the bit the inverter reports: serviceFaultText() uses
+  // T_FAULT_0 + n, so the order here is the bit order.
   T_FAULT_0,
   T_FAULT_1,
   T_FAULT_2,
@@ -515,27 +514,25 @@ enum LangId : int {
   T_FAULT_126,
   T_FAULT_127,
 
-  // Drei Typen kennt nur die Ereignisliste, kein Fehler-Bit: die App-Tabelle
-  // (R.array/faults) hat 131 Namen, das Bitfeld nur 128. Sie kommen wie die
-  // Fehlertexte ueber T_FAULT_0 + type, aber nie ueber ein Bit.
+  // Three types exist only in the event list, never as a fault bit: the app
+  // table (R.array/faults) has 131 names, the bit field only 128. They are
+  // reached through T_FAULT_0 + type like the fault texts, but never by a bit.
   T_FAULT_128,
   T_FAULT_129,
   T_FAULT_130,
 
-  // --- Anzeige: der Wechsel zwischen dunklem und hellem Hintergrund --------
-  // Beide sagen, was das Antippen bewirkt, nicht was gerade da ist - so wie
-  // die Zeile mit dem Code darueber.
+  // --- display: light/dark background toggle -------------------------------
+  // Both name what a tap does, not what is shown now - like the code row above.
   T_D_BTN_THEME_LIGHT,
   T_D_BTN_THEME_DARK,
 
   T_COUNT
 };
 
-// Ab hier in der Reihenfolge des enum kommen die Anzeigetexte. Zwei Dinge
-// unterscheiden sie von den Web-Texten: sie enthalten einen Zeilenumbruch, wo
-// es einer noetig ist (die Fehlerliste bricht selbst um), und sie sind in
-// beiden Sprachen UTF-8, weil die Schrift auf dem Panel die Umlaute hat und
-// zeigt. tools/i18n_test benutzt diese Grenze, um beides zu pruefen.
+// From here on the display texts follow in enum order. They differ from the web
+// texts in two ways: they contain a line break where one is needed (the fault
+// list wraps itself), and they are UTF-8 in both languages because the panel
+// font has the umlauts. tools/i18n_test uses this boundary to check both.
 static constexpr int T_DISPLAY_FROM = (int)T_D_HEAD_OVERVIEW;
 
 // Defined once: LangDe.cpp without the flag, LangEn.cpp with it.

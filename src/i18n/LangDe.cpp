@@ -33,7 +33,7 @@ const char *const kLang[T_COUNT] = {
     "Zur Startseite",                   // T_MSG_TO_HOME
     "lang=\"de\"",                       // T_HTML_LANG
 
-    // --- web: die Ueberschrift ueber den vier Kacheln ----------------------
+    // --- web: the heading above the four tiles -------------------------------
     "Aktuell",                         // T_H_CURRENT
 
     // --- web: the four value cards on the overview -------------------------
@@ -118,7 +118,7 @@ const char *const kLang[T_COUNT] = {
     "<code>shot...bmp</code> auf der Karte; die Seite l&auml;dt sich "
     "danach einmal neu.",                                       // T_NOTE_SHOT_IDLE
 
-    // --- web: das Ereignisprotokoll des Ger&auml;ts -------------------------
+    // --- web: the device's own event log -------------------------------------
     "Das ist das eigene Protokoll des Ger&auml;ts. Das Panel holt es "
     "st&uuml;ndlich und legt neue Eintr&auml;ge unter <code>/logs</code> auf der "
     "Karte ab; der Knopf unten holt es sofort. Die beiden kleinen Zahlen unter "
@@ -221,7 +221,7 @@ const char *const kLang[T_COUNT] = {
     "SD: OK | %.1f GB frei",               // T_SD_FREE
     "SD: --",                              // T_SD_OK
 
-    // --- Anzeige: die Seitenüberschrift ----------------------------
+    // --- display: page headings ----------------------------------------------
     "Übersicht",     // T_D_HEAD_OVERVIEW
     "Energie",       // T_D_HEAD_ENERGY
     "Heute",         // T_D_HEAD_HEUTE
@@ -230,12 +230,12 @@ const char *const kLang[T_COUNT] = {
     "Akku",          // T_D_HEAD_BATTERY
     "Service",       // T_D_HEAD_SERVICE
 
-    // --- Anzeige: Übersicht, die vier Zeilen unter dem Flussdiagramm ---
+    // --- display: overview, the four rows under the flow diagram ------------
     "Erzeugung",  // T_D_ROW_PRODUCTION
     "Verbrauch",  // T_D_ROW_CONSUMPTION
     "Batterie",   // T_D_ROW_BATTERY
 
-    // --- Anzeige: was diese Zeilen gerade sagen (Portal-Tendenzwörter) ---
+    // --- display: what those rows currently say (portal tendency words) ------
     "Netzbezug",       // T_D_TEND_MAINS
     "Unabhängig",      // T_D_TEND_SELF
     "Inaktiv",         // T_D_TEND_INACTIVE
@@ -246,7 +246,7 @@ const char *const kLang[T_COUNT] = {
     "Standby",         // T_D_TEND_STANDBY
     "keine Batterie",  // T_D_TEND_NOBAT
 
-    // --- Anzeige: Energie, die fünf Zeilen und die vier Zeiträume ---
+    // --- display: energy, the five rows and the four periods -----------------
     "PV Erzeugung",     // T_D_EN_PV
     "Eigenverbrauch",   // T_D_EN_SELFUSE
     "Netzeinspeisung",  // T_D_EN_EXPORT
@@ -257,7 +257,7 @@ const char *const kLang[T_COUNT] = {
     "Jahr",             // T_D_PER_YEAR
     "Gesamt",           // T_D_PER_TOTAL
 
-    // --- Anzeige: Heute, die sieben Karten -------------------------
+    // --- display: Heute, the seven cards -------------------------------------
     "Erzeugt",         // T_D_CARD_PRODUCED
     "Eigenverbrauch",  // T_D_CARD_SELFUSE
     "Eingespeist",     // T_D_CARD_FEDIN
@@ -309,7 +309,7 @@ const char *const kLang[T_COUNT] = {
     "%s (heute)",         // T_D_CALIB_TODAY
     "%s (in %ld Tagen)",  // T_D_CALIB_DAYS
 
-    // --- Anzeige: der ausgelesene Batteriezustand auf der Akku-Seite ----
+    // --- display: the decoded battery state on the Akku page ----------------
     "Bereit",                       // T_D_ST_READY
     "Kalibrierung (Ladephase)",     // T_D_ST_CALCHARGE
     "Kalibrierung (Entladephase)",  // T_D_ST_CALDISCHARGE
@@ -360,12 +360,12 @@ const char *const kLang[T_COUNT] = {
     "fehlgeschlagen",           // T_D_SHOT_FAILED
     "kein Speicher",            // T_D_SHOT_NOMEM
 
-    // --- Anzeige: die WLAN-Einrichtung als Vollbild ----------------
+    // --- display: Wi-Fi provisioning as a full screen ------------------------
     "Setup: WLAN konfigurieren",  // T_D_AP_TITLE
     "Mit dem Netzwerk verbinden und im Browser\n"
     "http://192.168.4.1 öffnen", // T_D_AP_HINT
 
-    // --- Anzeige: das Statusabzeichen in der Kopfzeile -------------
+    // --- display: the status badge in the header -----------------------------
     "verbinde",      // T_D_BADGE_CONNECTING
     "keine Daten",   // T_D_BADGE_NODATA
     "aktiv",         // T_D_BADGE_LIVE
@@ -373,7 +373,7 @@ const char *const kLang[T_COUNT] = {
     "wartet",        // T_D_BADGE_WAITING
     "schläft",       // T_D_BADGE_ASLEEP
 
-    // --- Anzeige: die 128 Fehlertexte (Bit n aus fault[0..3].flt)
+    // --- display: the 128 fault texts (bit n from fault[0..3].flt) -----------
     "TRAP ausgelöst",                               // T_FAULT_0
     "RTC nicht konfigurierbar",                     // T_FAULT_1
     "RTC-1-Hz-Signal-Timeout",                      // T_FAULT_2
