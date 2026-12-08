@@ -1874,13 +1874,6 @@ static void pageBuildDevice(AppPage *p) {
   for (int i = 0; i < DEV_LABEL_COUNT; i++) {
     makeRow(p, p->root, i, tr(names[i]), values[i]);
   }
-  // The decoded state carries its raw register in brackets ("Balancierung
-  // (entlädt) (0x0400)"). With the calibration phases that is the longest value
-  // on the page ("Kalibrierung (Entladephase) (0x0400)"), so this row's value is
-  // 14 px: at 16 px it would run past the right edge, and dropping the hex
-  // would take the number away that a support question asks about.
-  lv_obj_set_style_text_font(p->labels[DEV_BAT_STATUS],
-                             &lv_font_montserrat_14_uml, 0);
   p->labelCount = DEV_LABEL_COUNT;
 }
 
@@ -3573,18 +3566,19 @@ static void refreshCb(lv_timer_t *t) {
       if (!s.haveBattery) {
         setLabelText(dev.labels[DEV_BAT_STATUS], tr(T_D_TEND_NOBAT));
       } else {
-        // Decoded state and raw register value on one line: "Unterspannung
-        // (0x00000200)". The hex is what makes an unexplained state readable - it
-        // is the register a support question can be asked about - and a second
-        // line for it would have to be matched up by eye. The raw value shown is
-        // the one that decided the state: the newer word when it answered, the
+        // Two elements, two lines: the state on the first, the raw register in
+        // brackets on the second ("Balancierung (entlädt)" over "(0x0400)").
+        // Both at the row's size - a smaller second line read as a different
+        // kind of text - and the break is written into the string instead of a
+        // second label, so the row stays one entry. The raw value shown is the
+        // one that decided the state: the newer word when it answered, the
         // older one otherwise.
         char tmp[64];
         batstatus::decode(s.batteryStatus, s.batteryStatus2, s.batW, tmp,
                           sizeof(tmp));
         const uint32_t raw =
             s.batteryStatus2 ? s.batteryStatus2 : s.batteryStatus;
-        setText(dev.labels[DEV_BAT_STATUS], "%s (0x%04lX)", tmp,
+        setText(dev.labels[DEV_BAT_STATUS], "%s\n(0x%04lX)", tmp,
                 (unsigned long)raw);
       }
     }

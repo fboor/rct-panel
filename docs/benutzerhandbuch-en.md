@@ -331,7 +331,7 @@ Everything about the battery:
   discharging (supplying the house) is positive.
 - Battery temp · Calibration (next calibration date as date +
   day countdown, as soon as the time is synchronized) · Cycles ·
-  SOH (State of Health) · Status: decoded battery state, followed by the raw
+  SOH (State of Health) · Status: decoded battery state, below it the raw
   register value in brackets (for troubleshooting only).
 
 <figure class="display-shot">

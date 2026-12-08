@@ -335,7 +335,7 @@ Alles zur Batterie:
   positiv ist.
 - Batterie-Temp · Kalibrierung (nächster Kalibriertermin als Datum +
   Tages-Countdown, sobald die Uhrzeit synchronisiert ist) · Zyklen ·
-  SOH (State of Health) · Status: dekodierter Batteriezustand, dahinter der
+  SOH (State of Health) · Status: dekodierter Batteriezustand, darunter der
   Rohwert des Registers in Klammern (nur für die Fehlersuche).
 
 <figure class="display-shot">
