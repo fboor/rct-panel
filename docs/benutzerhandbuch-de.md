@@ -647,7 +647,7 @@ Ausführlich beschrieben ist der Ausgang in Kapitel 6.
 ### Firmware aktualisieren
 
 Voraussetzung ist ein Build, wie in Kapitel 10 beschrieben
-(`pio run -e esp32-s3` erzeugt `firmware.bin`).
+(`pio run -e esp32-s3-4848S040` erzeugt `firmware.bin`).
 
 1. Panel und Rechner im selben Netz; Adresse von der Service-Seite holen.
 2. `http://<Adresse des Panels>/update` öffnen.
@@ -874,8 +874,8 @@ Quellcode und Build liegen in diesem Repository (`rct-panel`). Voraussetzung:
 PlatformIO (Core 6.x).
 
 ```sh
-pio run -e esp32-s3              # bauen
-pio run -e esp32-s3 -t upload    # flashen (USB)
+pio run -e esp32-s3-4848S040              # bauen
+pio run -e esp32-s3-4848S040 -t upload    # flashen (USB)
 pio device monitor               # serielle Diagnose, 115200 Baud
 ```
 
@@ -897,7 +897,7 @@ Zeit vor dem ersten Release gehoert nicht hierher — dafuer ist der Installer i
 Browser da, der Bootloader, Partitionstabelle und Anwendung gemeinsam schreibt.
 
 Diagnosemeldungen (z. B. `RCT: grid ...`) erscheinen im seriellen Monitor.
-Zur Werkseinstellung zurück: `pio run -e esp32-s3 -t erase` (löscht
+Zur Werkseinstellung zurück: `pio run -e esp32-s3-4848S040 -t erase` (löscht
 gespeichertes WLAN und RCT-Konfiguration).
 
 ### Update über Browser
@@ -909,7 +909,7 @@ im Setup-Modus sein: Es bringt die Update-Seite im Normalbetrieb ist im Normalbe
    Service-Seite unten, Feld `Adresse`.
 2. `http://<Adresse>/update` aufrufen — die Firmware-Update-Seite des Panels.
 3. Den vierstelligen Code eintragen (Service-Seite, Feld `Code`), die zuvor mit
-   `pio run -e esp32-s3` gebaute `firmware.bin` auswählen, „Firmware
+   `pio run -e esp32-s3-4848S040` gebaute `firmware.bin` auswählen, „Firmware
    schreiben".
 4. Das Panel schreibt die Datei in den zweiten App-Slot und startet neu.
    Gespeichertes WLAN und die RCT-Konfiguration bleiben erhalten; das Display

@@ -31,7 +31,7 @@
 #
 # Usage:
 #   tools/size_report.py                        # the usual env, default map
-#   tools/size_report.py --env esp32-s3          # a named PlatformIO env
+#   tools/size_report.py --env esp32-s3-4848S040 # a named PlatformIO env
 #   tools/size_report.py --map path/to/firmware.map
 #   tools/size_report.py --save build/size-before.txt
 #   tools/size_report.py --baseline build/size-before.txt
@@ -701,8 +701,8 @@ def print_table(keys, areas, field, title):
 def main():
     ap = argparse.ArgumentParser(
         description="Groessenbericht eines Builds aus der Linker-Map")
-    ap.add_argument("--env", default="esp32-s3",
-                    help="PlatformIO-Umgebung (Vorgabe esp32-s3)")
+    ap.add_argument("--env", default="esp32-s3-4848S040",
+                    help="PlatformIO-Umgebung (Vorgabe esp32-s3-4848S040)")
     ap.add_argument("--map", help="Pfad zur .map-Datei")
     ap.add_argument("--project", default=".", help="Projektwurzel")
     ap.add_argument("--baseline", help="ein alter Bericht zum Vergleich")

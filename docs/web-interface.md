@@ -537,7 +537,7 @@ touchscreen.
 ## Language
 
 The visible text stands in `src/i18n/`, one table per language, and is chosen at
-build time: `pio run -e esp32-s3` is German, `pio run -e esp32-s3-en` is English
+build time: `pio run -e esp32-s3-4848S040` is German, `pio run -e esp32-s3-4848S040-en` is English
 (`-DRCT_LANG_EN`). There is no switch at runtime — the display pages are built
 once in `guiStartApp()`, and a second table would be a second state for a few kB
 of text that one cannot check on the wall.

@@ -20,7 +20,7 @@ set -e
 here=$(cd "$(dirname "$0")" && pwd)
 repo=$(cd "$here/../.." && pwd)
 build="$here/build"
-lvgl=${LVGL_DIR:-$repo/.pio/libdeps/esp32-s3/lvgl}
+lvgl=${LVGL_DIR:-$repo/.pio/libdeps/esp32-s3-4848S040/lvgl}
 out="$build/panel_sim"
 
 if [ ! -d "$lvgl/src" ]; then

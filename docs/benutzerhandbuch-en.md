@@ -640,7 +640,7 @@ The output is described in detail in Chapter 6.
 ### Updating the Firmware
 
 The prerequisite is a build as described in Chapter 10
-(`pio run -e esp32-s3` produces `firmware.bin`).
+(`pio run -e esp32-s3-4848S040` produces `firmware.bin`).
 
 1. Panel and computer on the same network; get the address from the service page.
 2. Open `http://<address of the panel>/update`.
@@ -866,8 +866,8 @@ Source code and build are in this repository (`rct-panel`). Prerequisite:
 PlatformIO (Core 6.x).
 
 ```sh
-pio run -e esp32-s3              # build
-pio run -e esp32-s3 -t upload    # flash (USB)
+pio run -e esp32-s3-4848S040              # build
+pio run -e esp32-s3-4848S040 -t upload    # flash (USB)
 pio device monitor               # serial diagnostics, 115200 baud
 ```
 
@@ -888,7 +888,7 @@ before the first release is not one to update this way — the browser installer
 that, and it writes bootloader, partition table and application together.
 
 Diagnostic messages (e.g. `RCT: grid ...`) appear in the serial monitor.
-To reset to factory defaults: `pio run -e esp32-s3 -t erase` (erases
+To reset to factory defaults: `pio run -e esp32-s3-4848S040 -t erase` (erases
 saved Wi-Fi and RCT configuration).
 
 ### Update via Browser
@@ -899,7 +899,7 @@ In addition to flashing via USB, the firmware can be updated via the web interfa
    service page at the bottom, field `Address`.
 2. Call `http://<address>/update` — the firmware update page of the panel.
 3. Enter the four-digit code (service page, field `Code`), select the `firmware.bin` previously built with
-   `pio run -e esp32-s3`, "Write
+   `pio run -e esp32-s3-4848S040`, "Write
    firmware".
 4. The panel writes the file to the second app slot and restarts.
    Saved Wi-Fi and the RCT configuration remain intact; the display

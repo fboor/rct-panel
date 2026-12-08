@@ -45,7 +45,7 @@ Updates can be installed through the local web interface easily.
 
 | Board | Panel | Build |
 |---|---|---|
-| Guition ESP32-S3 4848S040 | 480 × 480, ST7701 | `pio run -e esp32-s3` |
+| Guition ESP32-S3 4848S040 | 480 × 480, ST7701 | `pio run -e esp32-s3-4848S040` |
 | Waveshare ESP32-S3-Touch-LCD-7 (with touch) | 800 × 480, ST7262 | `pio run -e esp32-s3-touch-lcd-7` |
 
 Both come out of one source tree; the board profiles in `src/board/` say where
@@ -62,7 +62,7 @@ WiFiManager as the only library dependencies. The board definition is in
 `boards/`, the partition table in `partitions/`.
 
 ```sh
-pio run -e esp32-s3 -t upload --upload-port /dev/ttyACM0
+pio run -e esp32-s3-4848S040 -t upload --upload-port /dev/ttyACM0
 ```
 
 `/dev/ttyACM0` is the panel's own USB-C port; a USB-TTL adapter on the UART
@@ -70,11 +70,11 @@ pins appears as `/dev/ttyUSB0` and flashes just as well.
 
 | Command | Purpose |
 |---|---|
-| `pio run -e esp32-s3` | build the German firmware into `.pio/build/esp32-s3/` |
-| `pio run -e esp32-s3 -t upload` | build and flash it (`--upload-port` if several boards are attached) |
-| `pio run -e esp32-s3-en -t upload` | the English build instead |
+| `pio run -e esp32-s3-4848S040` | build the German firmware into `.pio/build/esp32-s3-4848S040/` |
+| `pio run -e esp32-s3-4848S040 -t upload` | build and flash it (`--upload-port` if several boards are attached) |
+| `pio run -e esp32-s3-4848S040-en -t upload` | the English build instead |
 | `pio run -e esp32-s3-touch-lcd-7` | the 7-inch board — see Hardware above |
-| `pio run -e esp32-s3 -t erase` | erase the stored Wi-Fi and settings |
+| `pio run -e esp32-s3-4848S040 -t erase` | erase the stored Wi-Fi and settings |
 | `pio device monitor` | serial console, 115200 baud |
 | `tools/run_host_tests.sh` | the host tests — no panel, no card, no inverter |
 

@@ -1,7 +1,7 @@
 # panel_sim — das Panel in einem Fenster
 
 Die Firmware-Oberfläche auf dem Rechner. Kein Layout hier: `src/gui/GuiApp.cpp`
-unverändert, LVGL 9.3.0 aus `.pio/libdeps/esp32-s3/lvgl`.
+unverändert, LVGL 9.3.0 aus `.pio/libdeps/esp32-s3-4848S040/lvgl`.
 
 ## Bauen und starten
 
@@ -37,7 +37,7 @@ neu begonnen, wie beim Neustart eines Panels.
 | `--device RCT --host … --port …` | echter Wechselrichter über TCP |
 | `--device OIG --host …` | OpenInverterGateway |
 
-Voraussetzungen: SDL2, zlib, C/C++-Compiler, LVGL unter `.pio/libdeps/esp32-s3/lvgl`
+Voraussetzungen: SDL2, zlib, C/C++-Compiler, LVGL unter `.pio/libdeps/esp32-s3-4848S040/lvgl`
 (sonst `LVGL_DIR`).
 
 | Argument | Bedeutung |

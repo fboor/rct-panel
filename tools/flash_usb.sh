@@ -51,7 +51,7 @@
 set -e
 
 PORT=${PORT:-/dev/ttyUSB0}
-ENV=${ENV:-esp32-s3}
+ENV=${ENV:-esp32-s3-4848S040}
 # app0, und das otadata wird vorher geloescht - siehe den Kopf dieser Datei. Das ist
 # derselbe Weg, den der Installer nimmt, und derselbe, den die eigene OTA nimmt, wenn
 # es app1 besetzt: danach bootet der Bootloader die Adresse, in die gerade geschrieben

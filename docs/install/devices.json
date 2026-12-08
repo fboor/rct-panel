@@ -7,8 +7,8 @@
       "name": "Guition ESP32-S3 4848S040",
       "chipFamily": "ESP32-S3",
       "envs": {
-        "de": "esp32-s3",
-        "en": "esp32-s3-en"
+        "de": "esp32-s3-4848S040",
+        "en": "esp32-s3-4848S040-en"
       }
     },
     {

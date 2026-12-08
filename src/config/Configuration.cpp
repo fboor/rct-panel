@@ -347,7 +347,7 @@ void networkSetup() {
   // has to arrive as a string, and the inner quotes have to survive the shell
   // inside PlatformIO:
   //   PLATFORMIO_BUILD_FLAGS='-DDLV_CONF_INCLUDE_SIMPLE -I include \
-  //     -DRCT_SIM_HOST=\"192.168.1.83\"' pio run -e esp32-s3 -t upload \
+  //     -DRCT_SIM_HOST=\"192.168.1.83\"' pio run -e esp32-s3-4848S040 -t upload \
   //     --upload-port /dev/ttyACM0
 #ifdef RCT_SIM_HOST
   strncpy(device_host, RCT_SIM_HOST, sizeof(device_host) - 1);
