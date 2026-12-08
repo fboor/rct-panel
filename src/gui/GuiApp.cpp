@@ -542,7 +542,17 @@ static const LangId kHistId[HIST_SERIES] = {
 // goes into the plot area instead - which is why the card is 458 px wide and not
 // 460.
 static lv_obj_t *s_chart = nullptr;
-static lv_chart_series_t *s_chartSer[HIST_SERIES] = {nullptr};
+// The chart is rasterised once per sample into an RGB565 buffer and shown as a
+// canvas: LVGL's chart widget turns every one of the 288 points of every series
+// into its own draw task, and a page switch redraws the whole chart. As an image
+// the same switch is one opaque blit. If the PSRAM buffer cannot be allocated,
+// the page keeps the chart widget instead (s_chartCanvas stays false).
+static uint16_t *s_chartPixels = nullptr;
+static bool s_chartCanvas = false;
+static int s_chartW = 0, s_chartH = 0;
+static int32_t s_chartLoW = 0, s_chartHiW = 3000; // power axis, in W
+static lv_chart_series_t *s_chartSer[HIST_SERIES] = {nullptr}; // widget fallback
+static void renderChartImage();
 // Scale markers of the primary (power) axis, drawn over the left end of the
 // plot area, refreshed by updateChartRange(). The SOC series gets no markers:
 // its own fixed 0..100 axis spans the whole chart height by construction.
@@ -2303,6 +2313,10 @@ static void themeWechseln() {
   s_altOk = uiOk();
   s_neuOk = s_altOk; // one value in both modes today; see uiOk()
   themeDurchlaufen(lv_screen_active(), true);
+  // The chart is a picture, and the theme walk cannot see inside it: its card
+  // and the page colour behind its rounded corners are baked into the pixels.
+  // Rebuild it once, as the walk repaints the labels around it.
+  renderChartImage();
   if (s_themeBtn != nullptr) {
     lv_label_set_text(s_themeBtn,
                       tr(s_hell ? T_D_BTN_THEME_DARK : T_D_BTN_THEME_LIGHT));
@@ -2635,6 +2649,164 @@ static void applyScaleMarkers(float loW, float hiW) {
   }
 }
 
+// --- Drawing the chart into its own image -----------------------------------
+//
+// The geometry is LVGL's chart widget's, so the picture keeps the card, grid
+// and point positions it had before: the plot area is the card inside its 1 px
+// border and the 10 px padding, and point i sits at the same x the widget
+// computed. Series then blend a two-pixel stroke into the buffer; a value of
+// LV_CHART_POINT_NONE-like gap is a break in the stroke.
+
+static inline int chartPad() { return ui().chart.pad + 1; } // padding + border
+
+static float chartYOf(int series, float value) {
+  const int pad = chartPad();
+  const float h = (float)(s_chartH - 2 * pad);
+  if (series == HIST_SERIES - 1) {
+    return (float)pad + h - (value / 100.0f) * h;
+  }
+  const float span = (float)(s_chartHiW - s_chartLoW);
+  if (span <= 0.0f) {
+    return (float)pad + h;
+  }
+  return (float)pad + h - ((value - (float)s_chartLoW) * h) / span;
+}
+
+// Blend one pixel of the antialiased stroke into the image. Same rounding as
+// warp-panel's chart, which is the same picture this page drew before.
+static void blendChartPixel(int x, int y, uint16_t color, float coverage) {
+  if (x < 0 || x >= s_chartW || y < 0 || y >= s_chartH) {
+    return;
+  }
+  uint16_t &dst = s_chartPixels[y * s_chartW + x];
+  if (coverage >= 0.999f) {
+    dst = color;
+    return;
+  }
+  const int alpha = (int)lroundf(coverage * 255.0f);
+  if (alpha <= 0) {
+    return;
+  }
+  const int r0 = (dst >> 11) & 0x1f;
+  const int g0 = (dst >> 5) & 0x3f;
+  const int b0 = dst & 0x1f;
+  const int r1 = (color >> 11) & 0x1f;
+  const int g1 = (color >> 5) & 0x3f;
+  const int b1 = color & 0x1f;
+  const int r = r0 + ((r1 - r0) * alpha + 127) / 255;
+  const int g = g0 + ((g1 - g0) * alpha + 127) / 255;
+  const int b = b0 + ((b1 - b0) * alpha + 127) / 255;
+  dst = (uint16_t)((r << 11) | (g << 5) | b);
+}
+
+// Coverage of a pixel row by a two-pixel line centred at y: the overlap of the
+// row with [y-1, y+1]. A shallow slope then does not become a staircase.
+static void plotChartPixel(int x, float y, uint16_t color) {
+  const float lo = y - 1.0f;
+  const float hi = y + 1.0f;
+  for (int row = (int)floorf(lo); row <= (int)floorf(hi); ++row) {
+    const float overlap =
+        fminf((float)(row + 1), hi) - fmaxf((float)row, lo);
+    if (overlap > 0.0f) {
+      blendChartPixel(x, row, color, fminf(1.0f, overlap));
+    }
+  }
+}
+
+// One series, in ring order. `first` is the logical chart index of the oldest
+// stored sample: a half-filled ring grows from the right edge, exactly as the
+// chart widget's SHIFT update mode did.
+static void drawChartSeries(int series, uint16_t color) {
+  const int pad = chartPad();
+  const int contentW = s_chartW - 2 * pad;
+  const int first = HIST_POINTS - s_histCount;
+  bool havePrev = false;
+  float prevX = 0.0f, prevY = 0.0f;
+  for (int p = 0; p < s_histCount; ++p) {
+    const int slot = (s_histNext - s_histCount + p + HIST_POINTS) %
+                     HIST_POINTS;
+    if (!s_histOk[slot]) {
+      havePrev = false; // gap marker: the stroke breaks here
+      continue;
+    }
+    const int i = first + p;
+    const float x =
+        (float)(pad + (contentW * i) / (HIST_POINTS - 1));
+    const float y = chartYOf(series, s_hist[slot * HIST_SERIES + series]);
+    if (!havePrev) {
+      havePrev = true;
+      prevX = x;
+      prevY = y;
+      continue;
+    }
+    const float dx = x - prevX;
+    const float dy = y - prevY;
+    int steps = (int)ceilf(fmaxf(fabsf(dx), fabsf(dy)));
+    if (steps < 1) {
+      steps = 1;
+    }
+    // Step along the segment instead of once per chart column: a steep jump
+    // stays connected, a flat one is painted just once.
+    for (int s = 1; s <= steps; ++s) {
+      const float f = (float)s / (float)steps;
+      plotChartPixel((int)lroundf(prevX + dx * f), prevY + dy * f, color);
+    }
+    prevX = x;
+    prevY = y;
+  }
+}
+
+// Repaint the whole chart image: the card first, so the rounded corners show
+// the page background that is current right now, then the grid LVGL's chart
+// drew, then the series in its order (the first series ends up on top).
+static void renderChartImage() {
+  if (!s_chartCanvas || s_chart == nullptr || s_chartPixels == nullptr) {
+    return;
+  }
+  lv_canvas_fill_bg(s_chart, uiBg(), LV_OPA_COVER);
+  lv_layer_t layer;
+  lv_canvas_init_layer(s_chart, &layer);
+  lv_draw_rect_dsc_t card;
+  lv_draw_rect_dsc_init(&card);
+  card.base.layer = &layer;
+  card.bg_color = COL_CARD;
+  card.bg_opa = LV_OPA_COVER;
+  card.radius = 10;
+  card.border_color = COL_BORDER;
+  card.border_opa = LV_OPA_COVER;
+  card.border_width = 1;
+  lv_area_t area = {0, 0, s_chartW - 1, s_chartH - 1};
+  lv_draw_rect(&layer, &card, &area);
+  lv_canvas_finish_layer(s_chart, &layer);
+
+  // The divider lines run across the whole widget, over the border pixels, as
+  // the chart widget drew them: four horizontal and five vertical.
+  const uint16_t divider = lv_color_to_u16(COL_BORDER);
+  const int pad = chartPad();
+  const int contentW = s_chartW - 2 * pad;
+  const int contentH = s_chartH - 2 * pad;
+  for (int i = 0; i < 4; ++i) {
+    const int y = pad + contentH * i / 3;
+    for (int x = 0; x < s_chartW; ++x) {
+      s_chartPixels[y * s_chartW + x] = divider;
+    }
+  }
+  for (int i = 0; i < 5; ++i) {
+    const int x = pad + contentW * i / 4;
+    for (int y = 0; y < s_chartH; ++y) {
+      s_chartPixels[y * s_chartW + x] = divider;
+    }
+  }
+
+  // Series colours are shared with the legend and the web page; only card and
+  // grid follow the theme. The chart widget drew the last added series first,
+  // so the first one is on top - keep that order.
+  for (int i = HIST_SERIES - 1; i >= 0; --i) {
+    drawChartSeries(i, lv_color_to_u16(lv_color_hex(kHistColor[i])));
+  }
+  lv_obj_invalidate(s_chart);
+}
+
 // Recompute the chart Y range from the stored history ring (kW = W / 1000 on
 // the axis is implied by the legend; the range itself stays in W). Runs on
 // every new sample and after the SD seed, so the axis grows the moment a new
@@ -2676,8 +2848,14 @@ static void updateChartRange() {
   hiW = ceilf((hiW + margin) / step) * step;
   if (hiW - loW < step) hiW = loW + step;
 
-  lv_chart_set_axis_range(s_chart, LV_CHART_AXIS_PRIMARY_Y, (int32_t)loW,
-                          (int32_t)hiW);
+  s_chartLoW = (int32_t)loW;
+  s_chartHiW = (int32_t)hiW;
+  if (s_chartCanvas) {
+    renderChartImage();
+  } else {
+    lv_chart_set_axis_range(s_chart, LV_CHART_AXIS_PRIMARY_Y, (int32_t)loW,
+                            (int32_t)hiW);
+  }
   applyScaleMarkers(loW, hiW);
 }
 
@@ -2708,39 +2886,66 @@ static void pageBuildGraph(AppPage *p) {
            ui().chart.legendGap;
   }
 
-  // Chart. Points are seeded with LV_CHART_POINT_NONE so nothing is drawn
-  // until real 5-minute samples arrive (no fake zero history after boot).
-  s_chart = lv_chart_create(root);
-  lv_obj_set_pos(s_chart, ui().chart.x, ui().chart.y);
-  // Card at 106..386 on screen (44 px page head + chart.y 62 + h 280), the gap
-  // summary at 390 + the profile's gapDy, inside contentH().
-  lv_obj_set_size(s_chart, ui().chart.w, ui().chart.h);
-  lv_obj_set_style_bg_color(s_chart, COL_CARD, 0);
-  lv_obj_set_style_radius(s_chart, 10, 0);
-  lv_obj_set_style_border_width(s_chart, 1, 0);
-  lv_obj_set_style_border_color(s_chart, COL_BORDER, 0);
-  lv_obj_set_style_pad_all(s_chart, 10, 0);
-  lv_obj_set_style_line_width(s_chart, 1, LV_PART_MAIN); // divider grid
-  lv_obj_set_style_line_color(s_chart, COL_BORDER, LV_PART_MAIN);
-  lv_obj_set_style_line_width(s_chart, 2, LV_PART_ITEMS); // series stroke
-  // No point markers (dots only draw when the indicator size is nonzero).
-  lv_obj_set_style_width(s_chart, 0, LV_PART_INDICATOR);
-  lv_obj_set_style_height(s_chart, 0, LV_PART_INDICATOR);
+  // Chart. As a canvas, not as a chart widget: the buffer is rasterised once
+  // per sample and the page switch then blits it, where the widget would build
+  // one draw task per point and series, on every switch. Cards, grid and series
+  // are baked into it; the scale labels are separate objects on top, as before.
+  // If the PSRAM buffer cannot be allocated, the widget path below still works
+  // and is seeded with LV_CHART_POINT_NONE so nothing is drawn until real
+  // 5-minute samples arrive (no fake zero history after boot).
+  s_chartW = ui().chart.w;
+  s_chartH = ui().chart.h;
+  const size_t chartBytes = (size_t)s_chartW * s_chartH * sizeof(uint16_t);
+  s_chartPixels = (uint16_t *)heap_caps_malloc(
+      chartBytes, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+  if (s_chartPixels == nullptr) {
+    s_chartPixels = (uint16_t *)heap_caps_malloc(chartBytes, MALLOC_CAP_8BIT);
+  }
+  s_chartCanvas = s_chartPixels != nullptr;
+  if (s_chartCanvas) {
+    s_chart = lv_canvas_create(root);
+    lv_obj_set_pos(s_chart, ui().chart.x, ui().chart.y);
+    lv_obj_set_size(s_chart, s_chartW, s_chartH);
+    lv_canvas_set_buffer(s_chart, s_chartPixels, s_chartW, s_chartH,
+                         LV_COLOR_FORMAT_RGB565);
+    renderChartImage();
+    Serial.printf("gui: Diagramm %d x %d als Bild, %u B\n", s_chartW, s_chartH,
+                  (unsigned)chartBytes);
+  } else {
+    Serial.println(
+        "gui: kein Speicher fuer das Diagrammbild, zeichne es als Widget");
+    s_chart = lv_chart_create(root);
+    lv_obj_set_pos(s_chart, ui().chart.x, ui().chart.y);
+    // Card at 106..386 on screen (44 px page head + chart.y 62 + h 280), the gap
+    // summary at 390 + the profile's gapDy, inside contentH().
+    lv_obj_set_size(s_chart, ui().chart.w, ui().chart.h);
+    lv_obj_set_style_bg_color(s_chart, COL_CARD, 0);
+    lv_obj_set_style_radius(s_chart, 10, 0);
+    lv_obj_set_style_border_width(s_chart, 1, 0);
+    lv_obj_set_style_border_color(s_chart, COL_BORDER, 0);
+    lv_obj_set_style_pad_all(s_chart, 10, 0);
+    lv_obj_set_style_line_width(s_chart, 1, LV_PART_MAIN); // divider grid
+    lv_obj_set_style_line_color(s_chart, COL_BORDER, LV_PART_MAIN);
+    lv_obj_set_style_line_width(s_chart, 2, LV_PART_ITEMS); // series stroke
+    // No point markers (dots only draw when the indicator size is nonzero).
+    lv_obj_set_style_width(s_chart, 0, LV_PART_INDICATOR);
+    lv_obj_set_style_height(s_chart, 0, LV_PART_INDICATOR);
 
-  lv_chart_set_type(s_chart, LV_CHART_TYPE_LINE);
-  lv_chart_set_point_count(s_chart, HIST_POINTS);
-  lv_chart_set_update_mode(s_chart, LV_CHART_UPDATE_MODE_SHIFT);
-  lv_chart_set_div_line_count(s_chart, 4, 5);
-  lv_chart_set_axis_range(s_chart, LV_CHART_AXIS_PRIMARY_Y, 0, 3000);
-  // SOC is a percent value: it gets its own axis so 0 % maps to the bottom and
-  // 100 % to the top of the chart, independent of the power autoscale.
-  lv_chart_set_axis_range(s_chart, LV_CHART_AXIS_SECONDARY_Y, 0, 100);
-  for (int i = 0; i < HIST_SERIES; i++) {
-    s_chartSer[i] = lv_chart_add_series(
-        s_chart, lv_color_hex(kHistColor[i]),
-        i == HIST_SERIES - 1 ? LV_CHART_AXIS_SECONDARY_Y
-                             : LV_CHART_AXIS_PRIMARY_Y);
-    lv_chart_set_all_values(s_chart, s_chartSer[i], LV_CHART_POINT_NONE);
+    lv_chart_set_type(s_chart, LV_CHART_TYPE_LINE);
+    lv_chart_set_point_count(s_chart, HIST_POINTS);
+    lv_chart_set_update_mode(s_chart, LV_CHART_UPDATE_MODE_SHIFT);
+    lv_chart_set_div_line_count(s_chart, 4, 5);
+    lv_chart_set_axis_range(s_chart, LV_CHART_AXIS_PRIMARY_Y, 0, 3000);
+    // SOC is a percent value: it gets its own axis so 0 % maps to the bottom and
+    // 100 % to the top of the chart, independent of the power autoscale.
+    lv_chart_set_axis_range(s_chart, LV_CHART_AXIS_SECONDARY_Y, 0, 100);
+    for (int i = 0; i < HIST_SERIES; i++) {
+      s_chartSer[i] = lv_chart_add_series(
+          s_chart, lv_color_hex(kHistColor[i]),
+          i == HIST_SERIES - 1 ? LV_CHART_AXIS_SECONDARY_Y
+                               : LV_CHART_AXIS_PRIMARY_Y);
+      lv_chart_set_all_values(s_chart, s_chartSer[i], LV_CHART_POINT_NONE);
+    }
   }
 
   // --- Scale markers, inside the card ---
@@ -3797,8 +4002,8 @@ static void histPush(const float v[HIST_SERIES], uint32_t ts) {
         // whole ring on markers and evict every real sample in it.
         if (missing > HIST_POINTS) missing = HIST_POINTS;
         for (int m = 0; m < missing; m++) {
-          for (int i = 0; i < HIST_SERIES; i++) {
-            if (s_chart) {
+          if (s_chart && !s_chartCanvas) {
+            for (int i = 0; i < HIST_SERIES; i++) {
               lv_chart_set_next_value(s_chart, s_chartSer[i],
                                       LV_CHART_POINT_NONE);
             }
@@ -3818,10 +4023,13 @@ static void histPush(const float v[HIST_SERIES], uint32_t ts) {
   float *dst = &s_hist[s_histNext * HIST_SERIES];
   for (int i = 0; i < HIST_SERIES; i++) {
     dst[i] = v[i];
-    if (s_chart) {
+    if (s_chart && !s_chartCanvas) {
       lv_chart_set_next_value(s_chart, s_chartSer[i], (int32_t)v[i]);
     }
   }
+  // The canvas is not a widget any more: its picture is rebuilt by the
+  // updateChartRange() call that always follows this, which also has to run
+  // because the new sample can move the axis.
   s_histOk[s_histNext] = 1;
   s_histTs[s_histNext] = ts;
   s_histNext = (s_histNext + 1) % HIST_POINTS;
