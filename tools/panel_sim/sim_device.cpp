@@ -74,6 +74,19 @@ bool merkmalAusDerDatei(const char *key, bool standard) {
   return d != 0.0;
 }
 
+// A number out of the mock file, or false when the key is absent.
+bool zahlAusDerDatei(const char *key, float *out) {
+  if (g_json.empty()) {
+    return false;
+  }
+  double d = 0.0;
+  if (!json::getNumber(g_json.data(), g_json.size(), key, &d)) {
+    return false;
+  }
+  *out = (float)d;
+  return true;
+}
+
 // A bell that is zero at the edges and one in the middle, so nothing jumps when the
 // hour wraps. Used for the PV curve and, shifted, for the household's.
 static float Glocke(float h, float morgen, float abend) {
@@ -121,6 +134,16 @@ class SimDriver : public DeviceDriver {
     // make a household meter read negative or a battery charge with the panels at
     // zero; a file is where a moment a device reported belongs.
     m_fixed = merkmalAusDerDatei("fixed", false);
+    // "island" 1 puts the emulated plant into island mode. "islandFromS" and
+    // "islandToS" bound that to a window in the panel's own seconds instead, so
+    // one data file can show the state and its reset in two screenshots: the
+    // picture inside the window has the island mark, the one after it has not.
+    m_insel = merkmalAusDerDatei("island", false);
+    float von = 0.0f, bis = 0.0f;
+    m_inselFenster = zahlAusDerDatei("islandFromS", &von) &&
+                     zahlAusDerDatei("islandToS", &bis);
+    m_inselVonS = von;
+    m_inselBisS = bis;
     m_state.caps.islandFlag = true;
     m_state.caps.faultBits = true;
     m_state.caps.sleepsWithoutGeneration = false;
@@ -157,7 +180,7 @@ class SimDriver : public DeviceDriver {
       s.haveBattery = s.caps.battery;
       s.connected = true;
       s.islandKnown = true;
-      s.islandMode = false;
+      s.islandMode = inselJetzt();
       s.asleep = false;
       s.lastUpdateMs = millis();
       return;
@@ -261,7 +284,7 @@ class SimDriver : public DeviceDriver {
     s.haveBattery = true;
     s.connected = true;
     s.islandKnown = true;
-    s.islandMode = false;
+    s.islandMode = inselJetzt();
     s.asleep = false;
     s.lastUpdateMs = millis();
   }
@@ -278,8 +301,22 @@ class SimDriver : public DeviceDriver {
   float m_kapazitahtAh = 100.0f;  // enough to make the state of charge move visibly
   float m_simBatV = 392.0f;
   bool m_fixed = false;
+  bool m_insel = false;
+  bool m_inselFenster = false;
+  float m_inselVonS = 0.0f;
+  float m_inselBisS = 0.0f;
   uint32_t m_letzterPollMs = 0;
   DeviceState m_state;
+
+  // Island mode at this poll. A window is in the panel's own seconds and is what
+  // makes the reset visible: the poll after it reports a connected grid again.
+  bool inselJetzt() const {
+    if (!m_inselFenster) {
+      return m_insel;
+    }
+    const float t = (float)g_nowMs / 1000.0f;
+    return t >= m_inselVonS && t < m_inselBisS;
+  }
 
   // The wall-clock seconds one poll covers. Only used for the counters, and zero
   // when the clock is pinned - which is deliberate: a pinned clock must not make

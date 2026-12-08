@@ -329,6 +329,10 @@ static const char kBtnBatteryIcon[] =
 
 static const char kFlowGridIcon[] =
     "\xF3\xB0\xB4\xBE"; // transmission-tower U+F0D3E, Netz node
+// The same tower with a slash, for island mode: the node says "no grid" in the
+// same picture language the tower uses for "grid".
+static const char kFlowGridOffIcon[] =
+    "\xF3\xB1\xA7\x9D"; // transmission-tower-off U+F19DD, island mode
 // The PV glyph, used by the node above and by the button below - same sign in
 // both places, and one string instead of two that could drift apart.
 static const char kSolarIcon[] =
@@ -3079,10 +3083,18 @@ static void refreshCb(lv_timer_t *t) {
       // a lit connector here would show the same watts a second time. So: while the
       // panels feed the grid the line to the meter is idle, and the top sector says where
       // the power went.
-    if (s.islandMode && s.islandKnown) {
+    const bool insel = s.islandMode && s.islandKnown;
+    if (insel) {
       lv_obj_remove_flag(ov.labels[OV_ISLAND], LV_OBJ_FLAG_HIDDEN);
+      // The grid is gone: the node carries the severed tower, red. The value
+      // label keeps its usual rule - the warning triangle already stands on the
+      // connector, and a second one beside it said the same thing twice.
+      setLabelText(s_icoGrid, kFlowGridOffIcon);
+      setTextColor(s_icoGrid, FLOW_RED);
     } else {
       lv_obj_add_flag(ov.labels[OV_ISLAND], LV_OBJ_FLAG_HIDDEN);
+      setLabelText(s_icoGrid, kFlowGridIcon);
+      setTextColor(s_icoGrid, FLOW_GRAY);
     }
     if (has) {
       // The spoke takes the direction the meter reports: while the meter says import it

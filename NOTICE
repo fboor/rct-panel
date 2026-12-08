@@ -46,7 +46,7 @@ from **Material Design Icons (Community)**, Apache License 2.0:
 
 | Font                    | Glyphen                                                     | Where |
 |-------------------------|-------------------------------------------------------------|-------|
-| `lv_font_mdi_icons_28`  | `solar-power-variant-outline` U+F1A74, `transmission-tower` U+F0D3E | PV and grid node |
+| `lv_font_mdi_icons_28`  | `solar-power-variant-outline` U+F1A74, `transmission-tower` U+F0D3E, `transmission-tower-off` U+F19DD | PV and grid node, grid node in island mode |
 | `lv_font_mdi_icons_24`  | `solar-power-variant-outline` U+F1A74, `power-plug` U+F06A5, `battery-50` U+F007E | the three buttons under the diagram |
 
 Both are generated with lv_font_conv from the same webfont of `@mdi/font` 7.x

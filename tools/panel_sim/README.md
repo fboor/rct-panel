@@ -169,3 +169,26 @@ kommen nicht gleichzeitig herein, ein verlustbehaftetes System verliert einige P
 und was der Akku abgibt, ohne dass es eine Quelle im Bild bekommt, bleibt eine Lücke.
 Wer in einer dieser Dateien eine Zahl ändert, um die Bilanz zu retten, baut eine Anlage,
 die es nicht gibt. Siehe `ruleFlowSplit()` in `src/device/Rules.h`.
+
+## Der Inselbetrieb
+
+Drei Schlüssel schalten den Zustand, den sonst kein Wert in der Datei hergibt:
+
+| Schlüssel | Wirkung |
+|---|---|
+| `island` | `1` meldet Inselbetrieb in jedem Abruf, `0` (Vorgabe) meldet das Netz |
+| `islandFromS` / `islandToS` | Fenster in Sekunden der Panel-Uhr; nur zwischen beiden meldet der Treiber Inselbetrieb |
+
+Ein Fenster ist der Grund für die zweite Form: dieselbe Datei zeigt in zwei
+Aufnahmen den Zustand **und** seine Rückkehr, ohne dass zwischendurch etwas
+umgeschrieben wird.
+
+```sh
+run.sh --shot an.png --data data/mock_insel.json --after 15
+run.sh --shot zurueck.png --data data/mock_insel.json --after 35
+```
+
+`data/mock_insel.json` läuft von 5 s bis 25 s im Inselbetrieb. Das Bild davor
+trägt den durchgestrichenen Mast am Netz-Knoten und das Warndreieck am Steg, das
+danach wieder Mast und Wert wie im Normalbetrieb — beide Aufnahmen sind bis auf
+den Knoten und den Steg gleich.
