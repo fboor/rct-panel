@@ -2388,8 +2388,16 @@ static void pageBuildService(AppPage *p) {
 
   // --- Version (released firmware) + island mode ---
   {
-    char ver[48];
+    char ver[80];
+#ifdef RCT_BUILD_SHA
+    if (strcmp(RCT_BUILD_SHA, "release") == 0) {
+      snprintf(ver, sizeof(ver), "%s %s", tr(T_D_IF_SOFTWARE), RCT_FW_VERSION_FULL);
+    } else {
+      snprintf(ver, sizeof(ver), "%s %s+%s", tr(T_D_IF_SOFTWARE), RCT_FW_VERSION, RCT_BUILD_SHA);
+    }
+#else
     snprintf(ver, sizeof(ver), "%s %s", tr(T_D_IF_SOFTWARE), RCT_FW_VERSION_FULL);
+#endif
     sectionHead(ver, 36);
   }
   // Island mode (prim_sm.island_flag), compact into one line: "Island: yes/no/--".

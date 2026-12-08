@@ -96,8 +96,20 @@ static const char *laufenderSlot() {
 }
 #endif
 
-static const char kPanelVersion[] =
-    RCT_FW_VERSION_FULL " " RCT_LANG_NAME " " RCT_BUILD_SHA;
+static const char kPanelVersionRel[] = RCT_FW_VERSION_FULL " " RCT_LANG_NAME;
+#ifdef RCT_BUILD_SHA
+static const char kPanelVersionDev[] = RCT_FW_VERSION "+" RCT_BUILD_SHA " " RCT_LANG_NAME;
+static inline const char *panelVersionStr() {
+  if (RCT_BUILD_SHA[0] == 'r' && RCT_BUILD_SHA[1] == 'e' && RCT_BUILD_SHA[2] == 'l' &&
+      RCT_BUILD_SHA[3] == 'e' && RCT_BUILD_SHA[4] == 'a' && RCT_BUILD_SHA[5] == 's' &&
+      RCT_BUILD_SHA[6] == 'e' && RCT_BUILD_SHA[7] == '\0') {
+    return kPanelVersionRel;
+  }
+  return kPanelVersionDev;
+}
+#else
+static inline const char *panelVersionStr() { return kPanelVersionRel; }
+#endif
 
 // Upper bound for a firmware image: the app slots in partitions/16mb_app.csv are
 // 7 MB. The upload announces no size (see handleUpdateUpload), so this is
@@ -154,7 +166,7 @@ bool s_mdnsStarted = false;
 
 // The open stream, if any. Kind says which directory it came from; the worker
 // owns the file itself.
-enum class StreamKind { None, Csv, Shot };
+enum class StreamKind { None, Csv, Shot, Log };
 StreamKind s_streamKind = StreamKind::None;
 char s_streamFile[32] = {0};
 uint32_t s_streamTail = 0;
@@ -278,10 +290,11 @@ void addNav(String &page, const char *current) {
   } items[] = {{"/", T_NAV_HOME},
                {"/verlauf", T_NAV_VERLAUF},
                {"/ereignisse", T_NAV_EVENTS},
-               {"/daten", T_NAV_DATA},
                {"/bilder", T_NAV_SHOTS},
-               {"/update", T_NAV_UPDATE},
-               {"/einstellungen", T_NAV_SETTINGS}};
+               {"/daten", T_NAV_DATA},
+               {"/logs", T_NAV_LOGS},
+               {"/einstellungen", T_NAV_SETTINGS},
+               {"/update", T_NAV_UPDATE}};
   for (const auto &it : items) {
     page += F("<a href=\"");
     page += it.href;
@@ -509,7 +522,7 @@ void handleRoot() {
   row(T_ROW_INVERTER_NAME, escName[0] ? escName : "--");
   escape(s.firmwareVersion, escName, sizeof(escName));
   row(T_ROW_CONTROLLER, escName[0] ? escName : "--");
-  row(T_ROW_FW_PANEL, kPanelVersion);
+  row(T_ROW_FW_PANEL, panelVersionStr());
   row(T_ROW_FW_SLOT, laufenderSlot());
   snprintf(v, sizeof(v), "%lu s", (unsigned long)(millis() / 1000));
   row(T_ROW_UPTIME, v);
@@ -983,13 +996,7 @@ void renderList(const char *title, const char *nav, const char *dir, bool csv,
           b += nav;
           b += '/';
           b += name;
-          b += '"';
-          if (csv) {
-            // Default to a tail: a whole month takes seconds at the card's
-            // speed, and the last hours are what gets looked at.
-            b += F("?tail=65536");
-          }
-          b += '>';
+          b += "\">";
           b += csv ? tr(T_LINK_LOAD) : tr(T_LINK_VIEW);
           b += F("</a>");
         }
@@ -998,11 +1005,7 @@ void renderList(const char *title, const char *nav, const char *dir, bool csv,
       line = nl != nullptr ? nl + 1 : nullptr;
     }
     b += F("</ul>");
-    if (csv) {
-      b += F("<div class=\"note\">");
-      b += tr(T_NOTE_TAIL);
-      b += F("</div>");
-    }
+
     // The worker fills a fixed buffer; a full one ends mid-line and means there
     // are more files than fit. Say so instead of showing a silently short list.
     if (listingTruncated) {
@@ -1047,6 +1050,7 @@ void renderList(const char *title, const char *nav, const char *dir, bool csv,
 }
 
 void handleData() { askListing(tr(T_PAGE_DATA), "/daten", "/hist", true); }
+void handleLogs() { askListing(tr(T_PAGE_LOGS), "/logs", "/logs", true); }
 
 // ---------------------------------------------------------------------------
 // /ereignisse  The device's own event log
@@ -1277,11 +1281,12 @@ void openStream(const char *path, uint32_t tail, StreamKind kind) {
     sendMsg(503, tr(T_ERR_NO_SDCARD));
     return;
   }
-  // Only the two directories this page serves. A name like "../../nvs" is
+  // Only the directories this page serves. A name like "../../nvs" is
   // rejected here, before it reaches the card worker.
   const bool isCsv = strncmp(path, "/hist/", 6) == 0;
   const bool isShot = strncmp(path, "/shot/", 6) == 0;
-  if (!isCsv && !isShot) {
+  const bool isLog = strncmp(path, "/logs/", 6) == 0;
+  if (!isCsv && !isShot && !isLog) {
     sendMsg(404, tr(T_ERR_NO_FILE_DIR));
     return;
   }
@@ -1290,6 +1295,10 @@ void openStream(const char *path, uint32_t tail, StreamKind kind) {
     return;
   }
   if (isShot && kind != StreamKind::Shot) {
+    sendMsg(404, tr(T_ERR_NO_FILE_DIR));
+    return;
+  }
+  if (isLog && kind != StreamKind::Log) {
     sendMsg(404, tr(T_ERR_NO_FILE_DIR));
     return;
   }
@@ -1375,15 +1384,17 @@ void streamStep() {
     // managed to read: a download that is cut short is then visible as a failed
     // transfer in the browser instead of a silently truncated file.
     const bool isCsv = s_streamKind == StreamKind::Csv;
+    const bool isLog = s_streamKind == StreamKind::Log;
     s_server.setContentLength(total);
     s_server.sendHeader("Cache-Control", "no-store");
-    if (isCsv) {
+    if (isCsv || isLog) {
+      const char *slash = strrchr(s_streamFile, '/');
+      const char *fname = (slash && slash[1] != '\0') ? (slash + 1) : s_streamFile;
       s_server.sendHeader("Content-Disposition",
-                          String("attachment; filename=\"") +
-                              strrchr(s_streamFile, '/') + "\"");
+                          String("attachment; filename=\"") + fname + "\"");
     }
     // Empty body: this writes the status line and the headers and nothing else.
-    s_server.send(200, isCsv ? "text/csv; charset=utf-8" : "image/bmp", "");
+    s_server.send(200, (isCsv || isLog) ? "text/csv; charset=utf-8" : "image/bmp", "");
     // Our own handle on the same socket, for the body (see s_client).
     s_client = s_server.client();
     s_streamLen = total;
@@ -1463,6 +1474,18 @@ void handleShotFile() {
   char path[40];
   snprintf(path, sizeof(path), "/shot/%s", name.c_str());
   openStream(path, 0, StreamKind::Shot);
+}
+
+void handleLogFile() {
+  const String name = s_server.pathArg(0);
+  char path[40];
+  snprintf(path, sizeof(path), "/logs/%s", name.c_str());
+  uint32_t tail = 0;
+  if (s_server.hasArg("tail")) {
+    const long t = strtol(s_server.arg("tail").c_str(), nullptr, 10);
+    tail = t <= 0 ? 0u : (uint32_t)(t > (long)kMaxTail ? (long)kMaxTail : t);
+  }
+  openStream(path, tail, StreamKind::Log);
 }
 
 // ---------------------------------------------------------------------------
@@ -2187,8 +2210,10 @@ void webStart() {
   s_server.on(Uri("/api/verlauf.json"), HTTP_GET, handleApiHistory);
   s_server.on(Uri("/daten"), HTTP_GET, handleData);
   s_server.on(Uri("/bilder"), HTTP_GET, handleShots);
+  s_server.on(Uri("/logs"), HTTP_GET, handleLogs);
   s_server.on(UriBraces("/daten/{}"), HTTP_GET, handleCsvFile);
   s_server.on(UriBraces("/bilder/{}"), HTTP_GET, handleShotFile);
+  s_server.on(UriBraces("/logs/{}"), HTTP_GET, handleLogFile);
   s_server.on(Uri("/.well-known/security.txt"), HTTP_GET, handleWellKnownSecurity);
   s_server.on(Uri("/update"), HTTP_GET, handleUpdatePage);
   s_server.on(Uri("/update"), HTTP_POST, handleUpdateDone, handleUpdateUpload);

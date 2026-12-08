@@ -40,14 +40,13 @@ else:
     if not kurz:
         kennung = "ohne-git"
     else:
-        # What counts is a changed source, not everything git notices: everything under
-        # docs/ is written by hand or by tools/pack_web_install.sh before the build, none
-        # of it can reach the image, and an untracked file cannot have been compiled. Both
-        # used to mark a release binary "-dirty" over neither - and one drawing in
-        # docs/img was enough to put "-dirty" into a shipped image on its own.
         if git("status", "--porcelain", "--untracked-files=no", "--", ".", ":!docs"):
             kurz = kurz + "-dirty"
         kennung = kurz
 
 env.Append(CPPDEFINES=[("RCT_BUILD_SHA", '\\"%s\\"' % kennung)])  # noqa: F821
+if kennung == "release":
+    env.Append(CPPDEFINES=[("RCT_FW_UI_IS_RELEASE", "1")])  # noqa: F821
+else:
+    env.Append(CPPDEFINES=[("RCT_FW_UI_IS_RELEASE", "0")])  # noqa: F821
 print("Firmware-Kennung: %s" % kennung)

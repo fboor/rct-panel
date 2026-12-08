@@ -53,6 +53,7 @@ enum LangId : int {
   T_NAV_EVENTS,
   T_NAV_DATA,
   T_NAV_SHOTS,
+  T_NAV_LOGS,
   T_NAV_UPDATE,
   T_NAV_SETTINGS,
   // "RCT Power Panel" is the product name and is the same in both languages;
@@ -63,6 +64,7 @@ enum LangId : int {
   T_PAGE_EVENTS,
   T_PAGE_DATA,
   T_PAGE_SHOTS,
+  T_PAGE_LOGS,
   T_PAGE_UPDATE,
   T_PAGE_SETTINGS,
   T_MSG_TO_HOME,

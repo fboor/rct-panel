@@ -21,6 +21,7 @@ const char *const kLang[T_COUNT] = {
     "Events",                           // T_NAV_EVENTS
     "Data",                             // T_NAV_DATA
     "Pictures",                         // T_NAV_SHOTS
+    "Logs",                             // T_NAV_LOGS
     "Update",                           // T_NAV_UPDATE
     "Settings",                         // T_NAV_SETTINGS
     "RCT Power Panel",                  // T_PAGE_ROOT
@@ -28,6 +29,7 @@ const char *const kLang[T_COUNT] = {
     "Events",                           // T_PAGE_EVENTS
     "Data",                             // T_PAGE_DATA
     "Pictures",                         // T_PAGE_SHOTS
+    "Logs",                             // T_PAGE_LOGS
     "Update",                           // T_PAGE_UPDATE
     "Settings",                         // T_PAGE_SETTINGS
     "Home page",                        // T_MSG_TO_HOME

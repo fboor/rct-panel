@@ -952,12 +952,13 @@ static void sdWorkerPeriodic(uint32_t now) {
     s_nextQueueRetryMs = millis(); // flush parked rows right away
     queueFlush();
   }
-  // Fill both listing caches now that there is something to list. Doing this in
+  // Fill listing caches now that there is something to list. Doing this in
   // sdInit() instead would queue the request before the mount and cache the
   // "no card" answer, and the first page view would come up empty until it was
   // asked a second time.
   sdRequestListing("/hist");
   sdRequestListing("/shot");
+  sdRequestListing("/logs");
 }
 
 // Write the entries the month file does not hold yet. Oldest first, because a
@@ -1447,8 +1448,8 @@ uint8_t *s_streamBuf = nullptr;
 // holds ~60 entries. A full card of screenshots (999 by the naming scheme)
 // exceeds it - the page says so rather than pretending the list is complete.
 constexpr size_t kListingCap = 2048;
-// One slot per directory the web interface lists (/hist and /shot).
-constexpr int kListCacheCount = 2;
+// One slot per directory the web interface lists (/hist, /shot, /logs).
+constexpr int kListCacheCount = 3;
 // How long a listing is served as it is before the worker reads the card again.
 constexpr uint32_t kListingMaxAgeMs = 5000;
 
