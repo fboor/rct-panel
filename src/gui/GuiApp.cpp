@@ -3075,7 +3075,7 @@ static void buildApOverlay() {
 
   s_apSsid = lv_label_create(s_apOverlay);
   lv_obj_set_style_text_font(s_apSsid, &lv_font_montserrat_20_uml, 0);
-  lv_obj_set_style_text_color(s_apSsid, FLOW_WHITE, 0);
+  lv_obj_set_style_text_color(s_apSsid, uiText(), 0);
 
   lv_obj_t *hint = lv_label_create(s_apOverlay);
   lv_label_set_text(hint, tr(T_D_AP_HINT));
