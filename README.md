@@ -10,7 +10,9 @@ or *Waveshare ESP32-S3-Touch-LCD-7* display. It displays energy flow and status
 information and stores data to SD card, and a offers a web interface in the local
 network. Basically its a small local version of the portal application.
 
-![The overview page: household in the middle, PV, battery and grid around it, three pills below](screenshots/screenshot-s1-d.png)
+![Overview on 4.0" panel (480×480)](screenshots/screenshot-s1-d.png)
+
+![Overview on 7" panel (800×480)](screenshots/screenshot-7in-overview.png)
 
 - **Local Display**: Easy to set up and use information display. Very low power and 
                      all information displayed and saved locally.
@@ -43,6 +45,8 @@ Updates can be installed through the local web interface easily.
 
 ## Hardware
 
+### Panels
+
 | Board | Panel | Build |
 |---|---|---|
 | Guition ESP32-S3 4848S040 | 480 × 480, ST7701 | `pio run -e esp32-s3-4848S040` |
@@ -50,10 +54,17 @@ Updates can be installed through the local web interface easily.
 
 Both come out of one source tree; the board profiles in `src/board/` say where
 they differ, and the browser installer flashes the Guition. What the Waveshare
-needs — the IO expander that carries the display's reset, the TF card's chip
-select and the USB/CAN selector, the cut in the backlight's enable net, the
-switching output on an optocoupler's input — is in
-[`docs/hardware.md`](docs/hardware.md).
+needs (IO expander, TF card/USB-CAN wiring notes, backlight and relay details)
+is in [`docs/hardware.md`](docs/hardware.md).
+
+### Supported inverters / devices
+
+Tested:
+
+- **RCT Power Storage DC** (e.g. DC 4.0, DC 6.0, DC 8.0, DC 10.0, DC 13.0 and related variants in the same family). Tested with a **RCT Power Storage DC 10.0**.
+- **Growatt inverters with Shine-WiFi-S / Shine-WiFi-X** via [OpenInverterGateway](https://github.com/OpenInverterGateway/OpenInverterGateway) (hosted on GitHub). Tested with a **Growatt MIC 1000-TL-X (MIC1000-TL-X)**.
+
+Other devices may work if they expose compatible data sources, but are not verified yet.
 
 ## Build and flash
 
