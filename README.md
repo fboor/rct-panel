@@ -12,6 +12,8 @@ network. Basically its a cool little tool for your PV energy system.
 
 ![Overview on 4.0" panel (480×480)](screenshots/screenshot-s1-d.png)
 
+## Features
+
 - **Local Display**: Easy to set up and use information display. 
                      Local storage and low ressource consumption. 
 - **Live data**: Like in the local app live data of many important parameters
@@ -62,9 +64,13 @@ Some info is in [`docs/hardware.md`](docs/hardware.md).
 
 ### Supported inverters / devices
 
-- **RCT Power Storage DC** (e.g. DC 4.0, DC 6.0, DC 8.0, DC 10.0, DC 13.0 and related variants in the same family). Tested with a **RCT Power Storage DC 10.0**.
-- **Growatt inverters with Shine-WiFi-S / Shine-WiFi-X** via [OpenInverterGateway](https://github.com/OpenInverterGateway/OpenInverterGateway) (hosted on GitHub). Tested with a **Growatt MIC 1000-TL-X (MIC1000-TL-X)**.
+- **RCT Power Storage DC** (e.g. DC 4.0, DC 6.0, DC 8.0, DC 10.0, DC 13.0 and related variants in the same family). 
+    Tested with a **RCT Power Storage DC 10.0**.
+- **Growatt inverters with Shine-WiFi-S / Shine-WiFi-X** via [OpenInverterGateway](https://github.com/OpenInverterGateway/OpenInverterGateway). 
+    Tested with **Growatt MIC 1000-TL-X and 1000 S**.
 
+These Growatt devices are quite simple ones and deliver a small subset of data only,
+so for these we have a simplified display UI and some missing data.
 Other devices may work as well, but are not verified yet.
 You are using it for your device - please tell [me](mailto:florian@kernelconcepts.de) about your setup!
 
