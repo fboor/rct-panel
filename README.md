@@ -84,6 +84,13 @@ LGPL-2.1-or-later (Arduino-ESP32 core) and Apache-2.0 (ESP-IDF) components, so
 an image is distributed under those terms; every component and its license is
 listed in [`NOTICE`](NOTICE).
 
+
+## Recent releases (since 1.0)
+
+- **1.2** (Guition + Waveshare): 24 h chart drawn once and blitted; display beam timing tuned from measurements; island mode shows grid node severed on overview; battery status/balancing details on battery page and island note on Service; event log fetched hourly and kept on SD/card workflows adjusted; various UI/docs/build cleanups.
+- **1.1** (Guition + Waveshare): RCT polling redesigned (single reads, windowed/cadence groups, better handling of device quiet periods), lower load and fewer stalls (batch/loop tweaks, SD work off draw core), performance optimisations (project `-O2`, LVGL style/font cache and touch/refresh timing).
+
+
 ## History
 
 This project was started as part of a research study about the abilities of AI
