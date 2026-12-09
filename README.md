@@ -57,7 +57,7 @@ they differ, and the browser installer flashes the Guition. What the Waveshare
 needs (IO expander, TF card/USB-CAN wiring notes, backlight and relay details)
 is in [`docs/hardware.md`](docs/hardware.md).
 
-**Resources (typical):** ESP32-S3 @ 240 MHz, 16 MB Flash, 8 MB octal PSRAM, LVGL UI on the integrated panel; network and SD logging run alongside the display task.
+**Resources:** ESP32-S3, 240 MHz; 16 MB flash; 8 MB octal PSRAM. Display, network and SD logging run on the same MCU.
 
 ### Supported inverters / devices
 
