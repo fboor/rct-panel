@@ -11,4 +11,7 @@ bool touchInit();
 // Read the current touch state into the LVGL indev read callback.
 void touchReadCb(lv_indev_t *indev, lv_indev_data_t *data);
 
+// Poll touch once to wake the backlight if touched (used when GUI updates are suspended).
+void touchPollWake();
+
 #endif // TOUCH_H

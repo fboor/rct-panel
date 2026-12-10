@@ -11,6 +11,7 @@
 
 #include "config/Configuration.h"
 #include "Diag.h"
+#include "display/Backlight.h"
 #include "display/Display.h"
 #include "display/Touch.h"
 #include "gui/GuiApp.h"
@@ -133,8 +134,14 @@ void loop() {
   // Phase markers from here on. They cost one pointer comparison per call and
   // are what makes a hang reportable at all: without them the heartbeat can say
   // "something is stuck for 12 s" but not what. See Diag.cpp.
-  diagPhase("lvgl");
-  displayLooper(); // lv_timer_handler() -> flush -> esp_lcd
+  if (backlightIsOff()) {
+    diagPhase("lvgl.sleep");
+    touchPollWake();
+    backlightUpdate();
+  } else {
+    diagPhase("lvgl");
+    displayLooper(); // lv_timer_handler() -> flush -> esp_lcd
+  }
 
   // The device poll has to wait for answers, and a file download from the web
   // interface is pumped out of its handler. Both block this task, which is also

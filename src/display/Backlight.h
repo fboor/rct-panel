@@ -36,4 +36,8 @@ void backlightUpdate();
 // Brightness in per cent (rounded), for the log line.
 uint8_t backlightPercent();
 
+// True when the backlight is effectively off (duty 0 / switched off). Used to
+// suspend GUI updates while the screen is dark; touch wake is handled separately.
+bool backlightIsOff();
+
 #endif // BACKLIGHT_H

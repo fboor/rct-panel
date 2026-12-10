@@ -211,3 +211,28 @@ void touchReadCb(lv_indev_t *indev, lv_indev_data_t *data) {
   data->point.y = s_y;
   data->state = s_pressed ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
 }
+
+void touchPollWake() {
+  if (!s_addr || s_keinerDa) {
+    return;
+  }
+  uint8_t status = 0;
+  if (!gt911Read(GT911_REG_STATUS, &status, 1)) {
+    return;
+  }
+  uint8_t num = status & 0x07;
+  gt911Write16(GT911_REG_STATUS, 0);
+  if ((status & 0x80) && num > 0) {
+    uint8_t pt[6] = {0};
+    if (gt911Read(GT911_REG_POINT1, pt, sizeof(pt))) {
+      const int rx = pt[1] | (pt[2] << 8);
+      const int ry = pt[3] | (pt[4] << 8);
+      const int maxX = s_rangeBrauchbar ? s_rawMaxX : BOARD_SCREEN_W - 1;
+      const int maxY = s_rangeBrauchbar ? s_rawMaxY : BOARD_SCREEN_H - 1;
+      const bool imBereich = rx <= maxX + 16 && ry <= maxY + 16;
+      if (imBereich) {
+        backlightActivity();
+      }
+    }
+  }
+}

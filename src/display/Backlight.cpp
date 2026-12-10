@@ -208,6 +208,8 @@ uint8_t backlightPercent() {
   return (uint8_t)((s_duty * 100 + BL_FULL / 2) / BL_FULL);
 }
 
+bool backlightIsOff() { return s_duty == 0; }
+
 #else // !BOARD_BACKLIGHT_DIMMABLE
 
 // --- Behind an IO expander: one bit, no PWM ----------------------------------
@@ -273,5 +275,7 @@ void backlightUpdate() {
 }
 
 uint8_t backlightPercent() { return s_on ? 100 : 0; }
+
+bool backlightIsOff() { return !s_on; }
 
 #endif // BOARD_BACKLIGHT_DIMMABLE

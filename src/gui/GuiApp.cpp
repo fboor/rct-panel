@@ -3117,6 +3117,70 @@ static void touchReadMarked(lv_indev_t *indev, lv_indev_data_t *data) {
 static void refreshCb(lv_timer_t *t) {
   (void)t;
   const DeviceState &s = deviceState();
+
+  // --- 24 h history: seed once from the SD log, then one sample per 5 min ---
+  // Sampling must run even when backlight is off (otherwise the panel chart
+  // gets gaps); only chart redrawing/UI updates are skipped below.
+  if (s_chart) {
+    if (!s_histSeeded) {
+      if (s_histSeedStartMs == 0) {
+        s_histSeedStartMs = millis();
+      }
+      const bool graceOver = (millis() - s_histSeedStartMs) >= HIST_SEED_WINDOW_MS;
+      static SdHistSample seed[HIST_POINTS];
+      if (sdMounted()) {
+        static bool histAsked = false;
+        if (!histAsked) {
+          histAsked = true;
+          sdRequestHistory(HIST_POINTS, false);
+        }
+        const int n = sdTakeHistory(seed, HIST_POINTS);
+        if (n >= 0) {
+          histAsked = false;
+          s_histSeeded = true;
+          if (n > 0) {
+            for (int r = 0; r < n; r++) {
+              histPush(seed[r].v, seed[r].ts);
+            }
+            if (!backlightIsOff()) {
+              updateChartRange();
+            }
+            if (s_gapCount > 0) {
+              Serial.printf("hist: %d samples restored from SD log, %d gap(s) "
+                            "totalling %lu s of missing data\n",
+                            n, s_gapCount, (unsigned long)s_gapSeconds);
+            } else {
+              Serial.printf("hist: %d samples restored from SD log\n", n);
+            }
+          }
+          s_lastHistMs = millis();
+        } else if (n == -1) {
+          histAsked = false;
+        }
+      } else if (graceOver) {
+        s_histSeeded = true;
+        Serial.println("hist: no SD log, starting fresh");
+        s_lastHistMs = 0;
+      }
+    }
+    if (s_histSeeded && s.haveData) {
+      uint32_t now = millis();
+      if (s_lastHistMs == 0 || now - s_lastHistMs >= HIST_INTERVAL_MS) {
+        s_lastHistMs = now;
+        float v[HIST_SERIES] = {0.0f};
+        ruleChartSample(s, s.lastUpdateMs, v);
+        const time_t nowT = time(nullptr);
+        histPush(v, nowT > 1000000000 ? (uint32_t)nowT : 0u);
+        if (!backlightIsOff()) {
+          updateChartRange();
+        }
+      }
+    }
+  }
+
+  if (backlightIsOff()) {
+    return;
+  }
   diagPhase("gui.refresh");
 
   // The diagram follows what the device can report, and that arrives with the
