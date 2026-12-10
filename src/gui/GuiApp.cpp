@@ -424,7 +424,7 @@ enum InfoLabel {
   INF_LAST,
   INF_UPTIME,
   INF_L1,   // combined grid L1/L2/L3
-  INF_PV,   // PV total (A + B + S0)
+  INF_PV,   // PV A/B/S0
   INF_CORE, // core temperature
   INF_HTEMP, // heat sink temperature
   INF_FREQ, // grid frequency L1
@@ -3814,8 +3814,25 @@ static void refreshCb(lv_timer_t *t) {
       }
       lv_label_set_text(inf.labels[INF_L1], combined);
     }
-    float pvTotal = ruleGenerationW(s);
-    setNum(inf.labels[INF_PV], "%.3f kW", pvTotal / 1000.0f);
+    {
+      char a[24], b[24], s0[24];
+      auto fmtKw = [](char *buf, size_t n, float kw) {
+        if (!isfinite(kw)) { snprintf(buf, n, "--"); return; }
+        const float f = fabsf(kw);
+        if (f >= 100000.0f) snprintf(buf, n, "%.0f kW", kw);
+        else if (f >= 100.0f) snprintf(buf, n, "%.1f kW", kw);
+        else snprintf(buf, n, "%.3f kW", kw);
+      };
+      fmtKw(a, sizeof(a), s.genW[0] / 1000.0f);
+      fmtKw(b, sizeof(b), s.genW[1] / 1000.0f);
+      fmtKw(s0, sizeof(s0), s.extW / 1000.0f);
+      char pvBuf[128];
+      snprintf(pvBuf, sizeof(pvBuf), "A %s  B %s  S0 %s", a, b, s0);
+      for (char *q = pvBuf; *q; ++q) {
+        if (*q == '.') *q = ',';
+      }
+      lv_label_set_text(inf.labels[INF_PV], pvBuf);
+    }
     if (s.haveData) {
       setNum(inf.labels[INF_CORE], "%.1f °C", s.coreTemp);
       setNum(inf.labels[INF_HTEMP], "%.1f °C", s.heatSinkTemp);
