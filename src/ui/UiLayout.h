@@ -168,9 +168,9 @@ struct UiCardGrid {
 // The rows on the info and device pages: a name at the left, its value at a fixed x,
 // both on a fixed pitch.
 //
-// cols is 1 on this panel, and it is here rather than nowhere because a wider board
-// wants two columns of half the width and twice the rows, and that is the same
-// question asked twice.
+// cols is 1 on both panels today. It stays in the profile rather than nowhere
+// because two columns of half the width is the same question asked twice, and
+// a board that wants them states it in one number.
 struct UiInfoRows {
   int nameX;
   int valX;

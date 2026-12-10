@@ -1874,7 +1874,7 @@ static void pageBuildInfo(AppPage *p) {
 
 // Battery ("Akku") page: SOC / battery power / temperature / next calibration
 // / cycles / SOH / battery status - everything battery-specific, moved here from
-// the old "Gerät" page. Same two-column row layout as the Info page.
+// the old "Gerät" page. Same row layout as the Info page.
 static void pageBuildDevice(AppPage *p) {
   static const LangId names[DEV_LABEL_COUNT] = {
       T_D_BA_SOC,    T_D_BA_POWER, T_D_BA_TEMP, T_D_BA_CALIB,

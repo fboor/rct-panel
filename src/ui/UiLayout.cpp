@@ -192,8 +192,8 @@ const UiLayout kGuition4848S040 = {
 //   cards   three columns instead of the 480's mixed three-and-two, and the same
 //           three rows at the same heights - the board is 480 px TALL as well, so
 //           there is no more height to spend, only width
-//   rows    two columns, because half of 800 px is a comfortable row while one
-//           column puts the name 700 px away from its value
+//   rows    one column, like the 480: name and value at the 480's x positions,
+//           the list reads top to bottom, the right half stays empty
 //   chart   wider, and NOT shorter: see the card and chart notes below
 const UiLayout kBreit800x480 = [] {
   UiLayout l = kGuition4848S040;
@@ -278,13 +278,11 @@ const UiLayout kBreit800x480 = [] {
   l.cards.cardRow[5] = 2; l.cards.cardCol[5] = 0;
   l.cards.cardRow[6] = 2; l.cards.cardCol[6] = 1;
   l.cards.n = 7;
-  l.rows.cols = 2;
-  // VALUES: at 180 instead of the 480's 216. MEASURED on this board: the longest
-  // label, "Batterie-Temp:", ends at x = 146, so the air between label and value was
-  // 216 - 147 = 69 px. Half of that is 34, which puts the column at 180. The 480 keeps
-  // its own 216, where the two columns leave no room to close the gap: the second
-  // column's labels start at 24 px inside the screen there.
-  l.rows.valX = 180;
+  // ROWS: one column, as on the 480 - nameX/valX/y0/pitch inherited unchanged
+  // (24/144/40/22), so Info and Akku read top to bottom in the same order on
+  // both boards. The 12 Info rows' last starts at y = 40 + 11*22 = 282, inside
+  // contentH; the right half of the 800 px screen stays empty.
+  l.rows.cols = 1;
   // CHART: 778 px wide, and the 280 px height is inherited rather than reduced.
   // The chart starts below the 44 px page head, so 280 runs to y = 375 on a 480
   // screen and the gap summary fits under it inside contentH(). Measured on the
