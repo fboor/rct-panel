@@ -169,6 +169,7 @@ void backlightActivity() {}
 void backlightSetWakeable(bool) {}
 void backlightUpdate() {}
 uint8_t backlightPercent() { return 100; }
+bool backlightIsOff() { return false; }
 
 // --- the SD card -------------------------------------------------------------
 //
