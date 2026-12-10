@@ -427,7 +427,7 @@ enum InfoLabel {
   INF_PV,   // PV A/B/S0
   INF_CORE, // core temperature
   INF_HTEMP, // heat sink temperature
-  INF_FREQ, // grid frequency L1
+  INF_FREQ, // grid frequency
   INF_LABEL_COUNT,
 };
 

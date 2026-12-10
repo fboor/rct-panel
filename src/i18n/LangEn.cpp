@@ -276,8 +276,8 @@ const char *const kLang[T_COUNT] = {
     // --- Anzeige: Info ---------------------------------------------
     "Name:",            // T_D_IF_NAME
     "Software:",        // T_D_IF_SOFTWARE
-    "RCT host:",        // T_D_IF_HOST
-    "RCT port:",        // T_D_IF_PORT
+    "Device host:",     // T_D_IF_HOST
+    "Device port:",     // T_D_IF_PORT
     "Link:",            // T_D_IF_LINK
     "Last data:",       // T_D_IF_LASTDATA
     "Uptime:",          // T_D_IF_UPTIME
@@ -287,7 +287,7 @@ const char *const kLang[T_COUNT] = {
     "PV:",              // T_D_IF_PV
     "Core:",            // T_D_IF_CORE
     "Heatsink:",        // T_D_IF_HEATSINK
-    "Grid frequency:",  // T_D_IF_FREQ
+    "Frequency:",       // T_D_IF_FREQ
     "connected",        // T_D_LINK_UP
     "offline",          // T_D_LINK_DOWN
     "%lu s ago",        // T_D_LASTDATA_AGO

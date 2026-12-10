@@ -317,7 +317,7 @@ Line diagram of the last 24 hours (one point every 5 minutes, 288 points):
 
 Technical and connection data (order as displayed):
 
-`Name` · `Software` · `RCT host` · `RCT port` · `Link` (connected/disconnected) ·
+`Name` · `Software` · `Device host` · `Device port` · `Link` (connected/disconnected) ·
 `Last data` (seconds since last data packet) · `Uptime` ·
 `Grid L1..L3` · `PV` (A+B+S0) · `Core` · `Heatsink` · `Grid frequency`.
 

@@ -320,7 +320,7 @@ Liniendiagramm der letzten 24 Stunden (ein Punkt alle 5 Minuten, 288 Punkte):
 
 Technische und Verbindungsdaten (Reihenfolge wie angezeigt):
 
-`Name` · `Software` · `RCT host` · `RCT port` · `Link` (verbunden/getrennt) ·
+`Name` · `Software` · `Geräte-Host` · `Geräte-Port` · `Link` (verbunden/getrennt) ·
 `Last data` (Sekunden seit letztem Datenpaket) · `Uptime` ·
 `Netz L1..L3` · `PV` (A+B+S0) · `Kern` · `Kühlkörper` · `Netzfrequenz`.
 

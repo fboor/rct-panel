@@ -60,7 +60,7 @@ LCD: display ready
 WiFi: trying saved network '...' ...
 Touch: GT911 found at 0x5D
 SD: Puffer 288 Zeilen / 24 h (85248 bytes, PSRAM)
-WiFi: connected, RSSI -5x dBm, RCT host '...' port '8899'
+WiFi: connected, RSSI -5x dBm, device host '...' port '8899'
 WiFi: ip 192.168.1.228, gw ..., dns ...
 SD: mounted at 4000000 Hz, self-test 3.7 kB/s, 15.9 GB frei (/hist/UPT-0.csv)
 SD: history scan 21263 B -> 8495 B, 176 Zeilen, 48 ms
