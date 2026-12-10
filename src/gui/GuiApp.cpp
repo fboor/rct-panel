@@ -566,6 +566,7 @@ static int s_histNext = 0;  // next write slot (ring cursor)
 static uint32_t s_lastHistMs = 0; // time of the last stored sample
 static uint32_t s_lastHistTs = 0; // unix s of the last stored sample
 static bool s_histSeeded = false; // history seeded once from the SD log
+static bool s_chartStale = false; // samples landed while dark, chart not redrawn yet
 static uint32_t s_histSeedStartMs = 0; // boot time used for the no-card grace
 static int s_gapCount = 0;          // gaps in the current 24 h window
 static uint32_t s_gapSeconds = 0;   // total time missing from them
@@ -3141,6 +3142,9 @@ static void refreshCb(lv_timer_t *t) {
             }
             if (!backlightIsOff()) {
               updateChartRange();
+              s_chartStale = false;
+            } else {
+              s_chartStale = true;
             }
             if (s_gapCount > 0) {
               Serial.printf("hist: %d samples restored from SD log, %d gap(s) "
@@ -3170,9 +3174,20 @@ static void refreshCb(lv_timer_t *t) {
         histPush(v, nowT > 1000000000 ? (uint32_t)nowT : 0u);
         if (!backlightIsOff()) {
           updateChartRange();
+          s_chartStale = false;
+        } else {
+          s_chartStale = true;
         }
       }
     }
+  }
+
+  // First awake tick after samples landed in the dark: they are in the ring
+  // (sampling above runs regardless), but the chart picture was not rebuilt
+  // for them. One rebuild here instead of waiting for the next 5-min sample.
+  if (!backlightIsOff() && s_chartStale && s_chart) {
+    updateChartRange();
+    s_chartStale = false;
   }
 
   if (backlightIsOff()) {
