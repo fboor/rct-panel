@@ -423,9 +423,7 @@ enum InfoLabel {
   INF_LINK,
   INF_LAST,
   INF_UPTIME,
-  INF_L1,   // per-phase grid power
-  INF_L2,
-  INF_L3,
+  INF_L1,   // combined grid L1/L2/L3
   INF_PV,   // PV total (A + B + S0)
   INF_CORE, // core temperature
   INF_HTEMP, // heat sink temperature
@@ -1862,12 +1860,11 @@ static void pageBuildInfo(AppPage *p) {
   static const LangId names[INF_LABEL_COUNT] = {
       T_D_IF_NAME,     T_D_IF_SOFTWARE, T_D_IF_HOST,   T_D_IF_PORT,
       T_D_IF_LINK,     T_D_IF_LASTDATA, T_D_IF_UPTIME, T_D_IF_L1,
-      T_D_IF_L2,       T_D_IF_L3,       T_D_IF_PV,     T_D_IF_CORE,
-      T_D_IF_HEATSINK, T_D_IF_FREQ,
+      T_D_IF_PV,       T_D_IF_CORE,     T_D_IF_HEATSINK, T_D_IF_FREQ,
   };
   static const char *const values[INF_LABEL_COUNT] = {
       "--",     "--",     "--",     "--",     "--",     "-- s",   "-- s",
-      "-- kW",  "-- kW",  "-- kW",  "-- kW",  "-- °C",  "-- °C",  "-- Hz",
+      "-- kW",  "-- kW",  "-- °C",  "-- °C",  "-- Hz",
   };
   for (int i = 0; i < INF_LABEL_COUNT; i++) {
     makeRow(p, p->root, i, tr(names[i]), values[i]);
@@ -3798,9 +3795,25 @@ static void refreshCb(lv_timer_t *t) {
     setText(inf.labels[INF_LAST], tr(T_D_LASTDATA_AGO),
             s.lastUpdateMs ? (millis() - s.lastUpdateMs) / 1000 : 0UL);
     setText(inf.labels[INF_UPTIME], "%lu s", millis() / 1000);
-    setNum(inf.labels[INF_L1], "%.3f kW", s.gridW[0] / 1000.0f);
-    setNum(inf.labels[INF_L2], "%.3f kW", s.gridW[1] / 1000.0f);
-    setNum(inf.labels[INF_L3], "%.3f kW", s.gridW[2] / 1000.0f);
+    {
+      char l1[24], l2[24], l3[24];
+      auto fmtKw = [](char *buf, size_t n, float kw) {
+        if (!isfinite(kw)) { snprintf(buf, n, "--"); return; }
+        const float f = fabsf(kw);
+        if (f >= 100000.0f) snprintf(buf, n, "%.0f kW", kw);
+        else if (f >= 100.0f) snprintf(buf, n, "%.1f kW", kw);
+        else snprintf(buf, n, "%.3f kW", kw);
+      };
+      fmtKw(l1, sizeof(l1), s.gridW[0] / 1000.0f);
+      fmtKw(l2, sizeof(l2), s.gridW[1] / 1000.0f);
+      fmtKw(l3, sizeof(l3), s.gridW[2] / 1000.0f);
+      char combined[128];
+      snprintf(combined, sizeof(combined), "L1 %s  L2 %s  L3 %s", l1, l2, l3);
+      for (char *q = combined; *q; ++q) {
+        if (*q == '.') *q = ',';
+      }
+      lv_label_set_text(inf.labels[INF_L1], combined);
+    }
     float pvTotal = ruleGenerationW(s);
     setNum(inf.labels[INF_PV], "%.3f kW", pvTotal / 1000.0f);
     if (s.haveData) {

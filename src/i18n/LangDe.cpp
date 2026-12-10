@@ -286,9 +286,9 @@ const char *const kLang[T_COUNT] = {
     "Link:",          // T_D_IF_LINK
     "Last data:",     // T_D_IF_LASTDATA
     "Uptime:",        // T_D_IF_UPTIME
-    "Netz L1:",       // T_D_IF_L1
-    "Netz L2:",       // T_D_IF_L2
-    "Netz L3:",       // T_D_IF_L3
+    "Netz:",          // T_D_IF_L1
+    "",               // T_D_IF_L2 (unused)
+    "",               // T_D_IF_L3 (unused)
     "PV:",            // T_D_IF_PV
     "Kern:",          // T_D_IF_CORE
     "Kühlkörper:",    // T_D_IF_HEATSINK
