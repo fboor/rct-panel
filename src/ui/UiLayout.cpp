@@ -112,10 +112,10 @@ const UiLayout kGuition4848S040 = {
         /* cardCol */ {0, 1, 2, 0, 1, 0, 1},
         /* n */ 7,
     },
-    // The info and device rows: a name 24 px in, its value at 156, 22 px pitch.
+    // The info and device rows: a name 24 px in, its value at 144, 22 px pitch.
     /* rows */
     {
-        /* nameX */ 24, /* valX */ 156, /* y0 */ 40, /* pitch */ 22, /* cols */ 1,
+        /* nameX */ 24, /* valX */ 144, /* y0 */ 40, /* pitch */ 22, /* cols */ 1,
     },
     // The 24 h chart's card. 10 px from the left, 52 down, 458 x 280: the width is
     // not the full 480 minus two 10 px margins, because the scale markers sit
