@@ -1270,6 +1270,7 @@ void handleFlow() {
          ".ico{fill:none;stroke:#565656;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}"
          ".ico3{stroke-width:3.2}"
          ".icof{fill:#565656;stroke:none}"
+         ".icof.islOff{fill:#ca0c0f}"
          ".nv{font-size:13px;font-weight:600;fill:#565656;text-anchor:middle}"
          ".nv.on{fill:#ca0c0f}"
          ".pills{display:flex;gap:6px;margin-top:10px}"
@@ -1385,32 +1386,64 @@ void handleFlow() {
            power(s.haveData, ruleGenerationW(s)));
   b += F("</g>");
 
-  // Grid, with the island mark beside it while the grid is gone. The glyph
-  // is the panel's own: GuiApp draws MDI "transmission-tower" (kFlowGridIcon)
-  // from its icon font, so the same path stands here, filled, scaled from
-  // its 24-unit box into the node. The hand-drawn pylon it replaces had two
-  // full crossbars and an X brace - a different sign than the panel's.
+  // Grid. The glyph is the panel's own: GuiApp draws MDI
+  // "transmission-tower" (kFlowGridIcon) from its icon font, so the same
+  // path stands here, filled, scaled from its 24-unit box into the node.
+  // The hand-drawn pylon it replaced had two full crossbars and an X brace
+  // - a different sign than the panel's.
+  //
+  // Island mode (grid gone) swaps in the panel's second glyph, MDI
+  // "transmission-tower-off", in FLOW_RED, and puts the warning triangle
+  // on the house-grid connector - the same two marks the panel makes
+  // (LV_SYMBOL_WARNING above that connector, the crossed-out tower in
+  // the node). The flag arrives with the device group, so both stay
+  // hidden until the device has answered once, as on the panel. The
+  // flow script swaps the two tower paths from /api/fluss.json's island
+  // field; the browser decides nothing here either.
+  const bool isl = s.islandMode && s.islandKnown && showG;
   snprintf(lb, sizeof(lb),
            "<g id=\"nGrid\"%s><circle cx=\"284.8\" cy=\"86.5\" r=\"30\" class=\"node\"/>",
            showG ? "" : " style=\"display:none\"");
   b += lb;
-  b += F("<g transform=\"translate(284.8 86.5) scale(0.92) translate(-12 -12)\">"
-         "<path class=\"icof\" d=\"M8.28,5.45L6.5,4.55L7.76,2H16.23L17.5,4.55"
+  b += F("<g transform=\"translate(284.8 86.5) scale(1.15) translate(-12 -12)\">"
+         "<path id=\"gridTower\" class=\"icof\" d=\"M8.28,5.45L6.5,4.55L7.76,2H16.23L17.5,4.55"
          "L15.72,5.44L15,4H9L8.28,5.45M18.62,8H14.09L13.3,5H10.7L9.91,8H5.38"
          "L4.1,10.55L5.89,11.44L6.62,10H17.38L18.1,11.45L19.89,10.56L18.62,8"
          "M17.77,22H15.7L15.46,21.1L12,15.9L8.53,21.1L8.3,22H6.23L9.12,11"
          "H11.19L10.83,12.35L12,14.1L13.16,12.35L12.81,11H14.88L17.77,22"
          "M11.4,15L10.5,13.65L9.32,18.13L11.4,15M14.68,18.12L13.5,13.64"
-         "L12.6,15L14.68,18.12Z\"/></g>");
+         "L12.6,15L14.68,18.12Z\"");
+  if (isl) {
+    b += F(" style=\"display:none\"");
+  }
+  b += F("/>"
+         "<path id=\"gridTowerOff\" class=\"icof islOff\" "
+         "d=\"M22.1 21.5L2.4 1.7L1.1 3L6.1 8H5.4L4.1 10.5L5.9 11.4L6.6 10"
+         "H8.1L9.1 11L6.2 22H8.3L8.5 21.1L12 15.9L15.5 21.1L15.7 22H17.8"
+         "L17 18.8L20.9 22.7L22.1 21.5M9.3 18.1L10.5 13.6L11.4 14.9L9.3 18.1"
+         "M14.7 18.1L12.6 15L12.8 14.7L14.1 16L14.7 18.1M14.2 11H14.9"
+         "L15.1 11.9L14.2 11M14.1 8H18.6L19.9 10.6L18.1 11.5L17.4 10H13.2"
+         "L10.2 7L10.7 5H13.3L14.1 8M8.4 5.2L6.9 3.7L7.8 2H16.3L17.6 4.5"
+         "L15.8 5.4L15 4H9L8.4 5.2Z\"");
+  if (!isl) {
+    b += F(" style=\"display:none\"");
+  }
+  b += F("/></g>");
   // Outside, lower right (gridValDx 58, gridValDy 28), mirrored to the PV.
   nodeText("vGrid", 343, 126, red[2] ? "nv on" : "nv",
            power(s.haveData && showG, s.gridExchangeW));
   b += F("</g>");
-  const bool isl = s.islandMode && s.islandKnown && showG;
+  // The warning triangle, centred above the house-grid connector's
+  // midpoint (232.4,116.8) - the panel centres its warning on that
+  // connector too. It needs both ends of the connector, house and grid.
   snprintf(lb, sizeof(lb),
-           "<text id=\"isl\" x=\"321\" y=\"65\" font-size=\"16\" fill=\"#ca0c0f\" "
-           "text-anchor=\"middle\"%s>&#9888;</text>",
-           isl ? "" : " style=\"display:none\"");
+           "<g id=\"isl\"%s>"
+           "<path d=\"M232.4,81 L244,101 L220.8,101 Z\" fill=\"none\" "
+           "stroke=\"#ca0c0f\" stroke-width=\"2.2\" stroke-linejoin=\"round\"/>"
+           "<path d=\"M232.4,90 L232.4,96.5\" stroke=\"#ca0c0f\" "
+           "stroke-width=\"2.2\" stroke-linecap=\"round\"/>"
+           "<circle cx=\"232.4\" cy=\"99\" r=\"1.3\" fill=\"#ca0c0f\"/></g>",
+           (isl && showH) ? "" : " style=\"display:none\"");
   b += lb;
 
   // House - the hub.

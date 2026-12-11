@@ -1269,7 +1269,13 @@ function rpFlowApply(j){
   rpFlowEl('nHouse').style.display=j.caps.h?'':'none';
   rpFlowEl('nGrid').style.display=j.caps.g?'':'none';
   rpFlowEl('nBat').style.display=j.caps.b?'':'none';
-  rpFlowEl('isl').style.display=(j.island&&j.caps.g)?'':'none';
+  // Island mode: the crossed-out tower in the grid node and the warning
+  // triangle on the house-grid connector, as on the panel. Both follow
+  // the server's island field alone - nothing to decide here.
+  var islOn=!!(j.island&&j.caps.g);
+  rpFlowEl('gridTower').style.display=islOn?'none':'';
+  rpFlowEl('gridTowerOff').style.display=islOn?'':'none';
+  rpFlowEl('isl').style.display=(islOn&&j.caps.h)?'':'none';
   var show=[
     !!j.caps.h,
     !!j.caps.g,
