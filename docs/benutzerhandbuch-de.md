@@ -503,7 +503,7 @@ nehmen Sie die IP-Adresse).
 | Adresse | Inhalt |
 |---|---|
 | `/` | Übersicht: die vier Tageswerte (Erzeugt, Verbrauch, Eingespeist, Autarkie), darunter der Stromlauf wie auf Panel-Seite 1, aktualisiert sich alle zehn Sekunden |
-| `/fluss` | Energie: oben die vier aktuellen Werte wie auf der Start-Seite, darunter die fünf Energiebalken mit Zeitraumwahl Tag, Monat, Jahr, Gesamt |
+| `/fluss` | Energie: oben die vier Tageswerte wie auf der Start-Seite, darunter die fünf Energiebalken mit Zeitraumwahl Tag, Monat, Jahr, Gesamt |
 | `/einstellungen` | Einstellungen: Gerätetyp, Adresse, Port, Schaltausgang, Theme, Wartung — *Speichern* startet das Panel neu |
 | `/verlauf` | Verlauf: Liniendiagramm über 24 Stunden, Tag, Woche, Monat |
 | `/info` | Info: Gerätedaten und Akkuwerte wie auf den Panel-Seiten *Info* und *Akku*, aktualisiert sich alle zehn Sekunden |
@@ -637,6 +637,9 @@ Maus verschwindet sie, sobald der Zeiger das Diagramm verlässt.
 </figure>
 
 ### Daten abrufen
+
+Die Listen-Seiten *Daten*, *Bilder* und *Logs* tragen über ihrer Liste
+dieselbe Sektionsüberschrift wie die übrigen Seiten.
 
 Auf `/daten` und `/bilder` steht je Eintrag ein Knopf:
 

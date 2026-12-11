@@ -513,6 +513,9 @@ The page does not hold the answer: the handler requests and returns without an
 answer, rendering happens as soon as the worker has it (the connection lives 5 s,
 the worker needs few milliseconds). After 4 s without an answer: 503.
 
+All three list pages carry their page word as a section heading over the list,
+like the other pages.
+
 The buffer is 2 kB (~60 lines). If it fills in the middle of a line the page says
 so — but the check for the last character has to happen **before** rendering: the
 renderer replaces the line breaks in the buffer with `\0`, after which the last

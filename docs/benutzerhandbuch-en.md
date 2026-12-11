@@ -628,6 +628,9 @@ mouse, it disappears as soon as the pointer leaves the diagram.
 
 ### Retrieving Data
 
+The list pages *Data*, *Pictures* and *Logs* carry the same section heading
+over their list as the other pages.
+
 On `/data` and `/images` there is a button per entry:
 
 - For data, **"load"** fetches the last 64 kB of the file — that is
