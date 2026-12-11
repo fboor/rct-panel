@@ -543,7 +543,9 @@ grey line carries no appreciable power.
 
 The page loads the values when it opens and then every ten seconds — without
 visibly rebuilding the page. Nodes the device does not have (for example a
-battery or a house meter) are missing together with their lines.
+battery or a house meter) are missing together with their lines. In island
+mode a warning triangle stands on the house-grid connector as on the panel,
+and the grid tower is crossed out in red.
 
 ### Info and battery
 

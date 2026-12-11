@@ -550,7 +550,9 @@ Fließrichtung, eine graue Linie trägt keinen nennenswerten Strom.
 
 Die Seite lädt die Werte beim Öffnen und danach alle zehn Sekunden neu — ohne
 dass sich die Seite sichtbar neu aufbaut. Knoten, die das Gerät nicht hat
-(etwa ein Akku oder ein Hauszähler), fehlen samt ihren Linien.
+(etwa ein Akku oder ein Hauszähler), fehlen samt ihren Linien. Im
+Inselbetrieb erscheint wie auf dem Panel ein Warnzeichen an der Verbindung
+Haus–Netz, und der Netz-Turm ist rot durchgestrichen.
 
 ### Info und Akku
 

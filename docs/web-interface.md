@@ -238,7 +238,9 @@ An active edge is red, an inactive one grey; the arrow points in the direction
 the power flows. The browser decides none of that: `flowState()` in
 `src/gui/FlowLayout.h` is the one place that decides which lines carry, for
 panel and web alike. Nodes a device does not have stay hidden, with the lines
-that end at them.
+that end at them. In island mode the grid node shows the panel's crossed-out
+tower in red and a warning triangle stands on the house-grid connector, both
+driven by the `island` field of `/api/fluss.json`.
 
 ### The info page
 
