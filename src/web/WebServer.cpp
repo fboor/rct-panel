@@ -6,6 +6,7 @@
 //
 //   /                      overview
 //   /api/energie.json      the energy figures of one period, as numbers
+//   /api/fluss.json        the flow diagram's numbers (panel page 1), as numbers
 //   /api/verlauf.json      the 24 h ring, as numbers
 //   /api/px.json           what our own code put on the bus (see handleApiPixel)
 //   /api/lcd.json          the panel's sync idle levels, changeable at runtime
@@ -37,6 +38,7 @@
 #include "../NumFmt.h"
 #include "../config/Configuration.h"
 #include "../gui/GuiApp.h"
+#include "../gui/FlowLayout.h"
 #include "../i18n/Lang.h"
 #include "FirmwareVersion.h"
 #include "../output/Relay.h"
@@ -781,6 +783,151 @@ void handleApiHistory() {
       },
       [&j](const char *s) { j += s; });
 
+  s_server.send(200, "application/json; charset=utf-8", j);
+}
+
+// The three pills under the panel's flow diagram, as the web page shows
+// them: the word the panel shows (from the same tr() table, so the page
+// cannot drift into a second wording) and a state index for the colour -
+// 0 grey (nothing to say), 1 green, 2 orange, 3 red. The decisions are the
+// ones refreshCb makes for ovSetState(); the answers they read come from
+// flowState() (FlowLayout.h), the one place that decides them.
+struct FlowPillWeb {
+  const char *word;
+  int state;
+};
+
+static void flowPillsWeb(const DeviceState &s, const FlowState &st,
+                         FlowPillWeb pills[3]) {
+  if (!s.haveData) {
+    pills[0] = {"--", 0};
+    pills[1] = {"--", 0};
+    pills[2] = {"--", 0};
+    return;
+  }
+  pills[0] = !st.buttons.erzeugungSagt
+                 ? FlowPillWeb{tr(T_D_TEND_INACTIVE), 0}
+                 : st.buttons.erzeugungDeckt
+                       ? FlowPillWeb{tr(T_D_ROW_PRODUCTION), 1}
+                       : FlowPillWeb{tr(T_D_ROW_PRODUCTION), 2};
+  switch (st.buttons.haus) {
+    case FLOW_HAUS_EXPORT:
+      pills[1] = {tr(T_D_TEND_EXPORT), 3};
+      break;
+    case FLOW_HAUS_NETZ:
+      pills[1] = {tr(T_D_TEND_MAINS), 2};
+      break;
+    case FLOW_HAUS_OHNE_QUELLE:
+      pills[1] = {tr(T_D_TEND_INACTIVE), 0};
+      break;
+    default:
+      pills[1] = {tr(T_D_TEND_SELF), 1};
+      break;
+  }
+  if (!s.haveBattery) {
+    pills[2] = {tr(T_D_TEND_NOBAT), 0};
+  } else if (st.buttons.akkuLaedt) {
+    pills[2] = {tr(T_D_TEND_CHARGE), 1};
+  } else if (st.buttons.akkuEntlaedt) {
+    pills[2] = {tr(T_D_TEND_DISCHARGE), 2};
+  } else {
+    pills[2] = {tr(T_D_TEND_STANDBY), 0};
+  }
+}
+
+// The six edges of the web diagram, in the order pages.h draws them. Each
+// entry is [active, reversed]: active = the line carries something (the
+// panel's thresholds, from flowState()), reversed = the power runs against
+// the direction the page draws by default. The browser only colours and
+// points the arrows; it decides nothing about the flows.
+static void flowEdgesWeb(const FlowState &st, int edges[6][2]) {
+  edges[0][0] = st.fs.pvToHouse >= kFlowActiveW ? 1 : 0; // PV -> Haus
+  edges[0][1] = 0;
+  edges[1][0] = st.pvAnsNetz ? 1 : 0; // PV -> Netz
+  edges[1][1] = 0;
+  edges[2][0] = st.pvAnsAkku ? 1 : 0; // PV -> Akku
+  edges[2][1] = 0;
+  edges[3][0] = st.akkuInsHaus ? 1 : 0; // Akku -> Haus
+  edges[3][1] = st.fs.houseToBattery >= kFlowActiveW ? 1 : 0;
+  edges[4][0] = (st.akkuAnNetz || st.netzAnAkku) ? 1 : 0; // Akku -> Netz
+  edges[4][1] = st.netzAnAkku ? 1 : 0;
+  edges[5][0] = (st.netzInsHaus || st.hausInsNetz) ? 1 : 0; // Netz -> Haus
+  edges[5][1] = st.hausInsNetz ? 1 : 0;
+}
+
+// GET /api/fluss.json
+//
+// The numbers behind panel page 1 (the flow diagram): the four node values
+// in watts, the state of charge, which of the six drawn edges carries
+// something and which way, and the three pills under the diagram with their
+// words. Same source as the panel's page 1 - flowState() decides which lines
+// carry, so the two pictures cannot disagree about whether a flow exists.
+//
+//   pv/house/grid/bat  watts; grid + = draw, bat + = discharging (panel signs)
+//   soc                state of charge in %
+//   e                  six [active, reversed] pairs, order as flowEdgesWeb()
+//   pills              word + colour state per pill, as on the panel
+//   caps               which nodes exist (h = house meter, g = grid meter,
+//                      b = battery); all three until the device is known
+//   have/island        1/0
+//
+// The page rewrites itself from this answer every 10 s (the device poll
+// interval); the answer is a few hundred bytes and costs no page reload.
+static void handleApiFlow() {
+  const DeviceState &s = deviceState();
+  const FlowState st = flowState(s, false);
+  int edges[6][2];
+  flowEdgesWeb(st, edges);
+  FlowPillWeb pills[3];
+  flowPillsWeb(s, st, pills);
+
+  const bool alle = !s.caps.isKnown();
+  String j;
+  j.reserve(460);
+  j = F("{");
+  addTz(j);
+  char b[16];
+  j += F("\"have\":");
+  addNum(j, s.haveData ? 1.0f : 0.0f, 0);
+  j += F(",\"island\":");
+  addNum(j, (s.islandMode && s.islandKnown) ? 1.0f : 0.0f, 0);
+  j += F(",\"caps\":{\"h\":");
+  addNum(j, (s.caps.houseMeter || alle) ? 1.0f : 0.0f, 0);
+  j += F(",\"g\":");
+  addNum(j, (s.caps.gridMeter || alle) ? 1.0f : 0.0f, 0);
+  j += F(",\"b\":");
+  addNum(j, (s.caps.battery || alle) ? 1.0f : 0.0f, 0);
+  j += F("},\"pv\":");
+  addNum(j, ruleGenerationW(s), 0);
+  j += F(",\"house\":");
+  addNum(j, ruleHouseW(s), 0);
+  j += F(",\"grid\":");
+  addNum(j, s.gridExchangeW, 0);
+  j += F(",\"bat\":");
+  addNum(j, s.batW, 0);
+  j += F(",\"soc\":");
+  addNum(j, s.socPct, 1);
+  j += F(",\"e\":[");
+  for (int i = 0; i < 6; i++) {
+    if (i) {
+      j += ',';
+    }
+    snprintf(b, sizeof(b), "[%d,%d]", edges[i][0], edges[i][1]);
+    j += b;
+  }
+  j += F("],\"pills\":[");
+  for (int i = 0; i < 3; i++) {
+    if (i) {
+      j += ',';
+    }
+    j += F("{\"w\":\"");
+    j += pills[i].word;
+    j += F("\",\"s\":");
+    snprintf(b, sizeof(b), "%d", pills[i].state);
+    j += b;
+    j += F("}");
+  }
+  j += F("]}");
   s_server.send(200, "application/json; charset=utf-8", j);
 }
 
@@ -2205,6 +2352,7 @@ void webStart() {
   s_server.on(Uri("/verlauf"), HTTP_GET, handleVerlauf);
   s_server.on(Uri("/ereignisse"), HTTP_GET, handleEvents);
   s_server.on(Uri("/api/energie.json"), HTTP_GET, handleApiEnergy);
+  s_server.on(Uri("/api/fluss.json"), HTTP_GET, handleApiFlow);
     s_server.on(Uri("/api/px.json"), HTTP_GET, handleApiPixel);
     s_server.on(Uri("/api/lcd.json"), HTTP_GET, handleApiLcd);
   s_server.on(Uri("/api/verlauf.json"), HTTP_GET, handleApiHistory);
