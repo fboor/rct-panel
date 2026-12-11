@@ -34,6 +34,7 @@ port 80 and the radio, never at the same time.
 | `/api/fluss.json`  | GET          | the current flow-diagram values, edge states and pill words as numbers |
 | `/api/verlauf.json` | GET          | the 24 h ring from RAM as numbers                     |
 | `/api/info.json`  | GET            | the 28 value texts of `/info`, in page order         |
+| `/api/version.json` | GET          | this build's version vs. the newest release on the installer page |
 | `/daten`           | GET            | list of the CSV files in `/hist`                      |
 | `/daten/<name>`    | GET            | one CSV file, `?tail=<bytes>` for the last n bytes    |
 | `/bilder`          | GET            | list of the screenshots in `/shot`                    |
@@ -65,6 +66,13 @@ The code is checked **before** anything is written, not afterwards: the form on
 `/update` puts the code field **before** the file field, because the web server
 evaluates the parts in order. At `UPLOAD_FILE_START` the field is therefore
 already there, and a wrong code does not write a single byte to flash.
+
+Under the upload form, `/update` shows the installed version and whether the
+installer page already carries a newer release: the panel fetches that page's
+`devices.json` (under 2 kB, the result cached for five minutes) and compares
+its release with its own. Installing stays with the browser installer and the
+upload above — the panel downloads the version list only, never a firmware
+over its own TLS stack.
 
 ## The chart pages: the browser draws
 
