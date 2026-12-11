@@ -688,8 +688,7 @@ Below the form the page shows the installed version and checks whether a
 newer one exists online: the panel fetches only the browser installer's
 version list (about 1.5 kB) and compares it with its own version. Opening
 the page is enough; "Check again" fetches fresh. Installation then happens
-through the browser installer (the link is on the page) or, as above, from
-a build file.
+through the browser installer or, as above, from a build file.
 
 > **Tip:** If an update goes wrong, the panel continues with the previous
 > firmware: the new file is checked for completeness before the start,

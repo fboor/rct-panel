@@ -698,8 +698,7 @@ Unter dem Formular zeigt die Seite die installierte Version und prüft, ob es
 im Netz eine neuere gibt: Das Panel holt dafür nur die Versionsliste des
 Browser-Installers (etwa 1,5 kB) und vergleicht sie mit der eigenen Version.
 Ein Aufruf der Seite genügt; „Erneut suchen“ holt frisch. Installiert wird
-dann über den Browser-Installer (der Link steht auf der Seite) oder wie
-oben über eine Build-Datei.
+dann über den Browser-Installer oder wie oben über eine Build-Datei.
 
 > **Tipp:** Läuft ein Update schief, startet das Panel mit der bisherigen
 > Firmware weiter: Die neue Datei wird vor dem Start auf Vollständigkeit
