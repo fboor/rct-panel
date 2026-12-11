@@ -57,6 +57,7 @@ enum LangId : int {
   T_NAV_LOGS,
   T_NAV_UPDATE,
   T_NAV_SETTINGS,
+  T_NAV_MENU,
   // "RCT Power Panel" is the product name and is the same in both languages;
   // it is still an ID, so a build that wants another name has one place to
   // change it in.

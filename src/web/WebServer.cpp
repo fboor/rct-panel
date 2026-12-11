@@ -284,9 +284,14 @@ void sendMsg(int code, const char *msg) {
   s_server.send(code, "text/html; charset=utf-8", page);
 }
 
-// Navigation strip, shared by the seven real pages.
+// Navigation strip, shared by the real pages. The first four entries - the
+// ones in use every day - stand in the strip; the rest (pictures, data,
+// logs, settings, update) sit behind the burger. The strip used to scroll
+// sideways on a phone and still hid half of itself on a desktop with nine
+// entries in it. A details element needs no script for open/close, and most
+// pages here ship none. When the page being shown is one of the hidden
+// ones, the burger carries the "on" mark instead of a strip entry.
 void addNav(String &page, const char *current) {
-  page += F("<nav>");
   struct {
     const char *href;
     LangId label;
@@ -299,18 +304,37 @@ void addNav(String &page, const char *current) {
                {"/logs", T_NAV_LOGS},
                {"/einstellungen", T_NAV_SETTINGS},
                {"/update", T_NAV_UPDATE}};
-  for (const auto &it : items) {
+  const int kStrip = 4; // entries before the burger
+  auto link = [&items, &page, current](int i) {
     page += F("<a href=\"");
-    page += it.href;
+    page += items[i].href;
     page += F("\"");
-    if (strcmp(current, it.href) == 0) {
+    if (strcmp(current, items[i].href) == 0) {
       page += F(" class=\"on\"");
     }
     page += F(">");
-    page += tr(it.label);
+    page += tr(items[i].label);
     page += F("</a>");
+  };
+
+  page += F("<nav><div class=\"links\">");
+  for (int i = 0; i < kStrip; i++) {
+    link(i);
   }
-  page += F("</nav>");
+  page += F("</div><details class=\"more");
+  for (int i = kStrip; i < (int)(sizeof(items) / sizeof(items[0])); i++) {
+    if (strcmp(current, items[i].href) == 0) {
+      page += F(" on");
+      break;
+    }
+  }
+  page += F("\"><summary>&#9776; ");
+  page += tr(T_NAV_MENU);
+  page += F("</summary><div class=\"drop\">");
+  for (int i = kStrip; i < (int)(sizeof(items) / sizeof(items[0])); i++) {
+    link(i);
+  }
+  page += F("</div></details></nav>");
 }
 
 // The attributes a bar block needs: the labels, the two rates, the keys of the

@@ -49,13 +49,27 @@ body{margin:0;font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,H
 .wrap{max-width:760px;margin:0 auto;padding:0 0 40px}
 header{background:#2f6fb5;color:#fff;padding:10px 16px}
 header h1{margin:0;font-size:19px;font-weight:600}
-nav{background:#fff;border-bottom:1px solid #dfe3e8;overflow-x:auto;white-space:nowrap}
+nav{background:#fff;border-bottom:1px solid #dfe3e8;display:flex;align-items:stretch}
+nav .links{display:flex;overflow-x:auto;white-space:nowrap;flex:1 1 auto;min-width:0;scrollbar-width:none}
+nav .links::-webkit-scrollbar{display:none}
 nav a{display:inline-block;padding:9px 16px;color:#2f6fb5;text-decoration:none;font-size:15px;border-bottom:3px solid transparent}
 nav a.on{color:#1d2530;border-bottom-color:#2f6fb5;font-weight:600}
-/* Five entries no longer fit on a narrow phone in the longer of the two
-   languages. Tighter padding keeps them all on one line; the strip still
-   scrolls sideways if a build spells them even longer. */
-@media(max-width:400px){nav a{padding:9px 11px;font-size:14px}}
+/* The burger holds the pages nobody needs every minute (pictures, data,
+   logs, settings, update). A details element, so it opens and closes with
+   no script at all - these pages ship none on most of them. */
+nav details.more{position:relative;flex:0 0 auto}
+nav details.more summary{list-style:none;cursor:pointer;padding:9px 16px;color:#2f6fb5;font-size:15px;border-bottom:3px solid transparent;user-select:none;-webkit-user-select:none}
+nav details.more summary::-webkit-details-marker{display:none}
+nav details.more summary:focus-visible{outline:2px solid #2f6fb5;outline-offset:-2px}
+nav details.more.on summary{color:#1d2530;font-weight:600;border-bottom-color:#2f6fb5}
+nav details.more .drop{position:absolute;right:0;top:100%;min-width:190px;background:#fff;border:1px solid #dfe3e8;border-top:0;box-shadow:0 8px 18px rgba(20,30,40,.18);z-index:20}
+nav details.more .drop a{display:block;padding:10px 14px;border-bottom:1px solid #eef1f4}
+nav details.more .drop a:last-child{border-bottom:0}
+nav details.more .drop a.on{background:#eef4fb}
+/* Four entries and the burger no longer fit a narrow phone in the longer of
+   the two languages. Tighter padding; the strip still scrolls sideways if a
+   build spells them even longer, the burger itself never does. */
+@media(max-width:600px){nav a,nav details.more summary{padding:9px 11px;font-size:14px}}
 main{padding:16px}
 h2{font-size:16px;margin:22px 0 8px}
 h2:first-child{margin-top:0}

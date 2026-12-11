@@ -25,6 +25,7 @@ const char *const kLang[T_COUNT] = {
     "Logs",                             // T_NAV_LOGS
     "Update",                           // T_NAV_UPDATE
     "Einstellungen",                    // T_NAV_SETTINGS
+    "Menü",                             // T_NAV_MENU
     "RCT Power Panel",                  // T_PAGE_ROOT
     "Energiefluss",                     // T_PAGE_FLOW
     "Verlauf",                          // T_PAGE_VERLAUF
