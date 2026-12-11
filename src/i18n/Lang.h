@@ -87,12 +87,6 @@ enum LangId : int {
 
   // --- web: the overview tables --------------------------------------------
   T_H_DEVICE,
-  T_ROW_INVERTER,
-  T_ROW_INVERTER_OK,
-  T_ROW_INVERTER_NO,
-  T_ROW_INVERTER_WAIT, // link up, had data, but nothing new for a while
-  T_ROW_INVERTER_ASLEEP, // device off on purpose; hours of silence are normal
-  T_ROW_INVERTER_NAME, // what the device calls itself
   T_ROW_CONTROLLER,
   T_ROW_FW_PANEL,
   T_ROW_FW_SLOT, // which app slot the panel is running from
@@ -243,6 +237,9 @@ enum LangId : int {
   T_D_HEAD_ENERGY,
   T_D_HEAD_HEUTE,
   T_D_HEAD_GRAPH,
+  T_D_HEAD_DAY,
+  T_D_HEAD_WEEK,
+  T_D_HEAD_MONTH,
   T_D_HEAD_INFO,
   T_D_HEAD_BATTERY,
   T_D_HEAD_SERVICE,

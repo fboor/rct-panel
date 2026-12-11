@@ -11,7 +11,7 @@
 //   /api/verlauf.json      the 24 h ring, as numbers
 //   /info                  the panel's Info and Akku pages plus the device
 //                          table, as tables
-//   /api/info.json         its 30 value texts, in page order
+//   /api/info.json         its 28 value texts, in page order
 //   /api/px.json           what our own code put on the bus (see handleApiPixel)
 //   /api/lcd.json          the panel's sync idle levels, changeable at runtime
 //   /.well-known/security.txt  security contact, RFC 9116
@@ -346,7 +346,7 @@ void addNav(String &page, const char *current) {
 
 // The attributes a bar block needs: the labels, the two rates, the keys of the
 // JSON answer and the decimal separator of this build. One function for both
-// places that draw the five energy bars - the overview and the history page -
+// places that draw the five energy bars - the Energy page and the history page -
 // because two written-down lists would mean one of them shows the wrong thing
 // on the day a bar is renamed.
 void addBarAttrs(String &b) {
@@ -484,15 +484,17 @@ static void buildFlowDiagram(String &b);
 // under them. The device table lives at the end of /info now, the energy
 // bars on /fluss.
 
-void handleRoot() {
+// The four current-value cards ("Aktuell"): one per quantity the device
+// reports. Identical on the overview and at the top of the Energy page -
+// one builder, so the two cannot drift apart.
+//
+// The four values get a heading like the sections below them. They were
+// the one block on the overview without one, and above the diagram they
+// read as a header of the whole page rather than as the first section of
+// it.
+static void buildCurrentCards(String &b) {
   const DeviceState &s = deviceState();
   char v[40];
-  String b;
-  b.reserve(4800);
-
-  // The four values at the top get a heading like the sections below them. They
-  // were the one block on the page without one, and above "Energie" they read as
-  // a header of the whole page rather than as the first section of it.
   b += F("<h2>");
   b += tr(T_H_CURRENT);
   b += F("</h2>");
@@ -504,16 +506,16 @@ void handleRoot() {
     b += value;
     b += F("</div></div>");
   };
-  // One card per quantity the device reports, the same rule as the diagram on
-  // the panel: a card for a measurement that is not being taken shows a number
-  // that is not a measurement. Generation is always there, the other three only
-  // where the device has the meter behind them - and all four until it has
-  // answered once, because an RCT Power is what most of them are.
+  // The same rule as the diagram on the panel: a card for a measurement
+  // that is not being taken shows a number that is not a measurement.
+  // Generation is always there, the other three only where the device has
+  // the meter behind them - and all four until it has answered once,
+  // because an RCT Power is what most of them are.
   //
-  // Sign convention as on the panel and in the manual: net positive = draw from
-  // the grid, negative = feed-in. fmtNumLang: the decimal separator of this
-  // build, and no "-0,00 kW" for a grid power that is a rounding error below
-  // zero.
+  // Sign convention as on the panel and in the manual: net positive = draw
+  // from the grid, negative = feed-in. fmtNumLang: the decimal separator
+  // of this build, and no "-0,00 kW" for a grid power that is a rounding
+  // error below zero.
   const bool alleVier = !s.caps.isKnown();
   if (s.caps.gridMeter || alleVier) {
     fmtNumLang(v, sizeof(v), "%.2f kW", (double)s.gridExchangeW / 1000.0);
@@ -530,6 +532,13 @@ void handleRoot() {
     card(T_CARD_LOAD, v);
   }
   b += F("</div>");
+}
+
+void handleRoot() {
+  String b;
+  b.reserve(4800);
+
+  buildCurrentCards(b);
 
   // Panel page 1 under the cards: the flow diagram, live from
   // /api/fluss.json every 10 s (the flow script). It stands where the
@@ -960,7 +969,7 @@ static void handleApiFlow() {
 
 // --- /info: the panel's Info and Akku pages plus the device table -----------
 //
-// The 30 value texts of the three tables, formatted here the way the
+// The 28 value texts of the three tables, formatted here the way the
 // panel formats them (same branches: connection and identity always, the
 // measured figures only once data has arrived, the "--" it starts from
 // before that). One formatter for the page and for /api/info.json, so the
@@ -969,8 +978,10 @@ static void handleApiFlow() {
 // third table's rows used to stand on the overview; formatted here they
 // refresh with the rest instead of freezing at page load.
 
-// 12 Info rows, 7 Akku rows, 11 device rows.
-static const int kInfoCount = 30;
+// 12 Info rows, 7 Akku rows, 9 device rows (the inverter status and the
+// device name the overview's table started with are already rows of the
+// Info table above - link and name - so they are not repeated here).
+static const int kInfoCount = 28;
 
 // kW with the panel Info page's thresholds: three decimals where the value
 // is small, none where it runs away. "--" for a phase that is not finite.
@@ -989,8 +1000,8 @@ static void fmtKwInfo(char *buf, size_t n, float kw) {
   }
 }
 
-// The 30 values in page order: the 12 Info rows, then the 7 Akku rows,
-// then the 11 device rows. The label arrays in handleInfo() stand in the
+// The 28 values in page order: the 12 Info rows, then the 7 Akku rows,
+// then the 9 device rows. The label arrays in handleInfo() stand in the
 // same order - the JSON answer and the page's spans are written from this
 // one list.
 static void formatInfoValues(const DeviceState &s, char vals[][80]) {
@@ -998,7 +1009,7 @@ static void formatInfoValues(const DeviceState &s, char vals[][80]) {
       "--", "--", "--", "--", "--", "-- s", "-- s", "-- kW", "-- kW",
       "-- °C", "-- °C", "-- Hz",
       "-- %", "--", "-- °C", "--", "--", "-- %", "--",
-      "--", "--", "--", "--", "--", "-- s", "-- kB", "--", "--", "--", "-"};
+      "--", "--", "--", "-- s", "-- kB", "--", "--", "--", "-"};
   for (int i = 0; i < kInfoCount; i++) {
     snprintf(vals[i], 80, "%s", kInit[i]);
   }
@@ -1027,50 +1038,36 @@ static void formatInfoValues(const DeviceState &s, char vals[][80]) {
     snprintf(vals[8], 80, "A %s  B %s  S0 %s", a, b, c);
   }
 
-  // The device table (11 rows, formerly the overview's last section).
-  // Like the identity rows above, these run before the first measurement:
-  // the status text is the same DataStatus decision the panel's badge
-  // makes, so the page and the panel never disagree about whether the
-  // numbers are current. The name and firmware texts go out raw here -
-  // the page HTML-escapes them and the JSON answer quotes them, each at
-  // its own exit.
+  // The device table (9 rows, formerly the overview's last section minus
+  // its first two: the inverter status and the device name repeat the
+  // link and name rows of the Info table). Like the identity rows above,
+  // these run before the first measurement. The firmware text goes out
+  // raw here - the page HTML-escapes it and the JSON answer quotes it,
+  // each at its own exit.
   {
-    const DataStatus ds =
-        dataStatus(networkConnecting(), s.haveData, s.connected,
-                   dataAgeMs(millis(), s.lastUpdateMs), s.asleep);
-    const char *inverterText = tr(T_ROW_INVERTER_NO);
-    if (ds == DataStatus::Waiting) {
-      inverterText = tr(T_ROW_INVERTER_WAIT);
-    } else if (ds == DataStatus::Live) {
-      inverterText = tr(T_ROW_INVERTER_OK);
-    } else if (ds == DataStatus::Asleep) {
-      inverterText = tr(T_ROW_INVERTER_ASLEEP);
-    }
-    snprintf(vals[19], 80, "%s", inverterText);
-    snprintf(vals[20], 80, "%s", s.deviceName[0] ? s.deviceName : "--");
-    snprintf(vals[21], 80, "%s",
+    snprintf(vals[19], 80, "%s",
              s.firmwareVersion[0] ? s.firmwareVersion : "--");
-    snprintf(vals[22], 80, "%s", panelVersionStr());
-    snprintf(vals[23], 80, "%s", laufenderSlot());
-    snprintf(vals[24], 80, "%lu s", (unsigned long)(millis() / 1000));
-    snprintf(vals[25], 80, "%u kB", (unsigned)(ESP.getFreeHeap() / 1024));
-    snprintf(vals[26], 80, "%s", sdStatusText());
+    snprintf(vals[20], 80, "%s", panelVersionStr());
+    snprintf(vals[21], 80, "%s", laufenderSlot());
+    snprintf(vals[22], 80, "%lu s", (unsigned long)(millis() / 1000));
+    snprintf(vals[23], 80, "%u kB", (unsigned)(ESP.getFreeHeap() / 1024));
+    snprintf(vals[24], 80, "%s", sdStatusText());
     const uint32_t hz = sdSpiHz();
     if (hz == 0) {
-      snprintf(vals[27], 80, "%s", tr(T_ROW_SDCLK_NONE));
+      snprintf(vals[25], 80, "%s", tr(T_ROW_SDCLK_NONE));
     } else if (hz >= 1000000u) {
-      snprintf(vals[27], 80, "%u MHz", (unsigned)(hz / 1000000u));
+      snprintf(vals[25], 80, "%u MHz", (unsigned)(hz / 1000000u));
     } else {
-      snprintf(vals[27], 80, "%u kHz", (unsigned)(hz / 1000u));
+      snprintf(vals[25], 80, "%u kHz", (unsigned)(hz / 1000u));
     }
     // The one thing the user needs and the panel display itself does not
     // show: how to reach this page.
     if (WiFi.status() == WL_CONNECTED) {
-      snprintf(vals[28], 80, "%s", WiFi.localIP().toString().c_str());
+      snprintf(vals[26], 80, "%s", WiFi.localIP().toString().c_str());
     } else {
-      snprintf(vals[28], 80, "--");
+      snprintf(vals[26], 80, "--");
     }
-    snprintf(vals[29], 80, "%s", s_mdnsStarted ? "rct-panel.local" : "-");
+    snprintf(vals[27], 80, "%s", s_mdnsStarted ? "rct-panel.local" : "-");
   }
 
   if (!s.haveData) {
@@ -1150,7 +1147,7 @@ static void jsonAddString(String &j, const char *s) {
   j += '"';
 }
 
-// GET /api/info.json - the 30 value texts of /info, in page order. Finished
+// GET /api/info.json - the 28 value texts of /info, in page order. Finished
 // texts, not numbers: formatting them is the panel's job (the same code
 // writes the page), so the browser only puts them into the cells.
 static void handleApiInfo() {
@@ -1188,10 +1185,11 @@ void handleInfo() {
   static const LangId kAkkuId[7] = {T_D_BA_SOC,    T_D_BA_POWER, T_D_BA_TEMP,
                                     T_D_BA_CALIB,  T_D_BA_CYCLES, T_D_BA_SOH,
                                     T_D_BA_STATUS};
-  static const LangId kDeviceId[11] = {
-      T_ROW_INVERTER, T_ROW_INVERTER_NAME, T_ROW_CONTROLLER, T_ROW_FW_PANEL,
-      T_ROW_FW_SLOT,  T_ROW_UPTIME,        T_ROW_FREEMEM,    T_ROW_SDCARD,
-      T_ROW_SDCLK,    T_ROW_ADDR,          T_ROW_ADDR_NAME};
+  static const LangId kDeviceId[9] = {T_ROW_CONTROLLER, T_ROW_FW_PANEL,
+                                      T_ROW_FW_SLOT,    T_ROW_UPTIME,
+                                      T_ROW_FREEMEM,    T_ROW_SDCARD,
+                                      T_ROW_SDCLK,      T_ROW_ADDR,
+                                      T_ROW_ADDR_NAME};
   const DeviceState &s = deviceState();
   static char vals[kInfoCount][80]; // see handleApiInfo
   formatInfoValues(s, vals);
@@ -1215,7 +1213,7 @@ void handleInfo() {
   };
   section(T_D_HEAD_INFO, kInfoId, 0, 12);
   section(T_D_HEAD_BATTERY, kAkkuId, 12, 7);
-  section(T_H_DEVICE, kDeviceId, 19, 11);
+  section(T_H_DEVICE, kDeviceId, 19, 9);
 
   sendNavPage(tr(T_PAGE_INFO), "/info", b, nullptr, false, false, true);
 }
@@ -1503,15 +1501,17 @@ static void buildFlowDiagram(String &b) {
 
 }
 
-// GET /fluss - the Energy page: the panel's energy bars by period (the
-// section that used to stand on the overview). The page title says
-// "Energy", so the section carries no heading of its own. The chart script
-// (kScript) draws the bars from /api/energie.json, as it did on the
-// overview; the flow diagram that shared this route's name has moved to
-// the overview, where its script went with it.
+// GET /fluss - the Energy page: the overview's four current-value cards at
+// the top, then the panel's energy bars by period (the section that used
+// to stand on the overview). The page title says "Energy", so the bars
+// section carries no heading of its own. The chart script (kScript) draws
+// the bars from /api/energie.json, as it did on the overview; the flow
+// diagram that shared this route's name has moved to the overview, where
+// its script went with it.
 void handleFlow() {
   String b;
-  b.reserve(900);
+  b.reserve(1500);
+  buildCurrentCards(b);
   buildEnergyBars(b);
   sendNavPage(tr(T_PAGE_FLOW), "/fluss", b, nullptr, true);
 }
@@ -1558,7 +1558,10 @@ void handleVerlauf() {
   b += F("\">&rsaquo;</button>");
   b += F("</div>");
 
-  b += F("<h2>");
+  // The heading follows the range (24 h, day, week, month): the script
+  // rewrites it from the data-t* words on #verlauf when the range changes,
+  // so the page does not keep saying "24 h" over a week view.
+  b += F("<h2 id=\"charttitle\">");
   b += tr(T_D_HEAD_GRAPH);
   b += F("</h2>");
   static const LangId kSerId[kChartSeries] = {
@@ -1609,6 +1612,14 @@ void handleVerlauf() {
   b += tr(T_NOTE_NO_DATA);
   b += F("\" data-nofile=\"");
   b += tr(T_NOTE_NO_FILE);
+  b += F("\" data-tlive=\"");
+  b += tr(T_D_HEAD_GRAPH);
+  b += F("\" data-tday=\"");
+  b += tr(T_D_HEAD_DAY);
+  b += F("\" data-tweek=\"");
+  b += tr(T_D_HEAD_WEEK);
+  b += F("\" data-tmonth=\"");
+  b += tr(T_D_HEAD_MONTH);
   b += F("\" data-gap1=\"");
   b += tr(T_D_GAP_ONE);
   b += F("\" data-gapn=\"");
@@ -1622,7 +1633,7 @@ void handleVerlauf() {
   // The gap sentence, filled in by the browser: the empty slots of the ring, or
   // the missing samples between two timestamps in a file.
   b += F("<div id=\"luecken\"></div>");
-  // The energy of the chosen period, over the same five bars as the overview.
+  // The energy of the chosen period, over the same five bars as the Energy page.
   // Wording, colours and both rates come out of one function, so the two pages
   // cannot drift apart.
   b += F("<div id=\"periode\"");

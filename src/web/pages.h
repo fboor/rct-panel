@@ -1015,6 +1015,7 @@ function rpVerlauf(){
   // One delegated listener for every chart on the page, once - see rpHoverInit().
   rpHoverInit();
   var seg=document.getElementById('range');
+  var titleEl=document.getElementById('charttitle');
   var nav=document.getElementById('nav');
   var lab=document.getElementById('rangetext');
   var per=document.getElementById('periode');
@@ -1056,6 +1057,14 @@ var rpRetryMs=5000;
     // draw() and step() both run behind needRule().
     return rpDayKey(rpTz(rule),Math.floor(Date.now()/1000));
   }
+  // The heading names the range that is actually shown: "24 h Verlauf"
+  // over a week view would say the page had not noticed the switch. The
+  // words come with the container (data-t*), like every other word here.
+  function setTitle(){
+    if(!titleEl){return}
+    var t=el.getAttribute('data-t'+st.range);
+    if(t){titleEl.textContent=t}
+  }
   function setButtons(){
     if(!seg){return}
     var bs=seg.getElementsByTagName('button'),i;
@@ -1067,6 +1076,7 @@ var rpRetryMs=5000;
   // keeps itself up to date. Nothing on this page is being typed into, so a
   // drawing that never refreshes would be stale almost by definition.
   function liveView(){
+    setTitle();
     rpLoadChart(el);
     live=setInterval(function(){rpLoadChart(el);},rpRetryMs);
     if(lab){lab.textContent=el.getAttribute('data-live')}
@@ -1108,6 +1118,7 @@ var rpRetryMs=5000;
     step(0);
   }
   function draw(rows,days,found){
+    setTitle();
     var band=st.range!=='day',pts=[],i;
     // Two different "nothing here": the card has no file for this period at
     // all, or the file has no rows in it. One sentence each, because "no
@@ -1134,7 +1145,12 @@ var rpRetryMs=5000;
     var e=rows.length?rpEnergy(rows,el.getAttribute('data-own')==='1'):null;
     if(per){
       if(e){rpEnergyBars(per,e)}
-      else{per.innerHTML='<div class="note">'+rpEsc(empty)+'</div>'}
+      // The empty note stands in the chart area above; repeating it here
+      // showed the same sentence twice for a period without a file. Only
+      // when the chart itself was drawn and the period has no energy
+      // figures does the note belong under it.
+      else if(pts.length){per.innerHTML='<div class="note">'+rpEsc(empty)+'</div>'}
+      else{per.innerHTML=''}
     }
     var nt=document.getElementById('hinweis');
     if(nt){

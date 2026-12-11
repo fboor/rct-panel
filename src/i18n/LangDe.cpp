@@ -51,12 +51,6 @@ const char *const kLang[T_COUNT] = {
 
     // --- web: the overview tables ------------------------------------------
     "Ger&auml;t",                       // T_H_DEVICE
-    "Wechselrichter",                   // T_ROW_INVERTER
-    "verbunden",                        // T_ROW_INVERTER_OK
-    "nicht erreichbar",                 // T_ROW_INVERTER_NO
-    "wartet",                           // T_ROW_INVERTER_WAIT
-    "schläft (normal)",                 // T_ROW_INVERTER_ASLEEP
-    "Name",                             // T_ROW_INVERTER_NAME
     "Firmware Steuerger&auml;t",        // T_ROW_CONTROLLER
     "Firmware Panel",                   // T_ROW_FW_PANEL
     "Fahrslot",                       // T_ROW_FW_SLOT
@@ -233,6 +227,9 @@ const char *const kLang[T_COUNT] = {
     "Energie",       // T_D_HEAD_ENERGY
     "Heute",         // T_D_HEAD_HEUTE
     "24 h Verlauf",  // T_D_HEAD_GRAPH
+    "Tagesverlauf",  // T_D_HEAD_DAY
+    "Wochenverlauf", // T_D_HEAD_WEEK
+    "Monatsverlauf", // T_D_HEAD_MONTH
     "Info",          // T_D_HEAD_INFO
     "Akku",          // T_D_HEAD_BATTERY
     "Service",       // T_D_HEAD_SERVICE
