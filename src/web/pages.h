@@ -1344,6 +1344,32 @@ rpInfoLoad();
 setInterval(rpInfoLoad,10000);
 )";
 
+// The version check on /update: asks the panel (which fetched the release
+// list from the installer page, cached there) and fills one note. The words
+// travel as data-* attributes on #netversion, like the history page's.
+static const char kUpdateScript[] PROGMEM = R"(
+function rpUpdateCheck(fresh){
+  var el=document.getElementById('netversion');
+  if(!el){return}
+  el.textContent=el.getAttribute('data-checking');
+  fetch('/api/version.json'+(fresh?'?neu=1':'')).then(function(r){
+    if(!r.ok){throw new Error(r.status)}
+    return r.json();
+  }).then(function(j){
+    if(j&&j.ok&&j.newer){
+      el.textContent=(el.getAttribute('data-newer')||'').replace('%s',j.latest||'');
+    }else if(j&&j.ok){
+      el.textContent=el.getAttribute('data-current');
+    }else{
+      el.textContent=el.getAttribute('data-fail');
+    }
+  }).catch(function(){el.textContent=el.getAttribute('data-fail')});
+}
+rpUpdateCheck(false);
+var rpNetBtn=document.getElementById('netcheck');
+if(rpNetBtn){rpNetBtn.addEventListener('click',function(){rpUpdateCheck(true)})}
+)";
+
 } // namespace web
 
 #endif // RCT_WEB_PAGES_H

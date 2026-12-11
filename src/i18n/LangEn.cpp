@@ -149,6 +149,14 @@ const char *const kLang[T_COUNT] = {
     "panel stays usable while it is being written and restarts afterwards. If "
     "an update goes wrong, the panel carries on with the previous firmware.",
                                                       // T_NOTE_FIRMWARE
+    "Version from the network",                                // T_H_NETVERSION
+    "Installed:",                                              // T_LBL_INSTALLED
+    "Looking for the latest version ...",                      // T_NOTE_NET_CHECKING
+    "A newer version (%s) is available.",                      // T_NOTE_NET_NEWER
+    "The installed version is the latest.",                    // T_NOTE_NET_CURRENT
+    "The check was not possible.",                             // T_NOTE_NET_FAIL
+    "Install it with the browser installer:",                  // T_NOTE_NET_INSTALL
+    "Check again",                                             // T_BTN_CHECKAGAIN
 
     // --- web: the settings page --------------------------------------------
     "Inverter",                         // T_H_SET_DEVICE

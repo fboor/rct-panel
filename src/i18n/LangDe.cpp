@@ -153,6 +153,14 @@ const char *const kLang[T_COUNT] = {
     "Das Panel bleibt w&auml;hrend des Schreibens bedienbar und startet "
     "danach neu. L&auml;uft ein Update schief, startet das Panel mit der "
     "bisherigen Firmware weiter.",                              // T_NOTE_FIRMWARE
+    "Version aus dem Netz",                                     // T_H_NETVERSION
+    "Installiert:",                                             // T_LBL_INSTALLED
+    "Suche nach der neuesten Version ...",                      // T_NOTE_NET_CHECKING
+    "Eine neuere Version (%s) ist verf&uuml;gbar.",              // T_NOTE_NET_NEWER
+    "Die installierte Version ist die neueste.",                // T_NOTE_NET_CURRENT
+    "Die Suche war nicht m&ouml;glich.",                        // T_NOTE_NET_FAIL
+    "Installieren &uuml;ber den Browser-Installer:",            // T_NOTE_NET_INSTALL
+    "Erneut suchen",                                            // T_BTN_CHECKAGAIN
 
     // --- web: the settings page --------------------------------------------
     "Wechselrichter",                   // T_H_SET_DEVICE

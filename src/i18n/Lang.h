@@ -165,6 +165,14 @@ enum LangId : int {
   T_H_FIRMWARE,
   T_BTN_FW_WRITE,
   T_NOTE_FIRMWARE,
+  T_H_NETVERSION,
+  T_LBL_INSTALLED,
+  T_NOTE_NET_CHECKING,
+  T_NOTE_NET_NEWER, // %s = the version on offer
+  T_NOTE_NET_CURRENT,
+  T_NOTE_NET_FAIL,
+  T_NOTE_NET_INSTALL,
+  T_BTN_CHECKAGAIN,
 
   // --- web: the settings page (see handleSettingsPage) -----------------
   T_H_SET_DEVICE,

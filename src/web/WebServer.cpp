@@ -17,7 +17,8 @@
 //   /.well-known/security.txt  security contact, RFC 9116
 //   /daten                 the logged CSV files, tail or whole
 //   /bilder                the screenshots taken on the panel
-//   /update                firmware upload (OTA)
+//   /update                firmware upload (OTA), plus the online version check
+//   /api/version.json      the newest release on the installer page vs. this build
 //
 // Four rules shape the code:
 //
@@ -68,6 +69,8 @@
 #ifndef PANEL_SIM
 #include <esp_ota_ops.h>
 #include <esp_partition.h>
+#include <HTTPClient.h>
+#include <WiFiClientSecure.h>
 #endif
 
 #include <uri/UriBraces.h>
@@ -398,7 +401,8 @@ void addBarAttrs(String &b) {
 // a joined string would be a second copy of both.
 void sendNavPage(const char *title, const char *current, const String &body,
                  const char *refreshTag = nullptr, bool withScript = false,
-                 bool withFlowScript = false, bool withInfoScript = false) {
+                 bool withFlowScript = false, bool withInfoScript = false,
+                 bool withUpdateScript = false) {
   char t[48];
   escape(title, t, sizeof(t));
   String frame;
@@ -416,7 +420,7 @@ void sendNavPage(const char *title, const char *current, const String &body,
                (withScript ? strlen_P(web::kLogic) + strlen_P(web::kScript) : 0) +
                (withFlowScript ? strlen_P(web::kFlowScript) : 0) +
                (withInfoScript ? strlen_P(web::kInfoScript) : 0) +
-               64);
+               (withUpdateScript ? strlen_P(web::kUpdateScript) : 0) + 64);
   page = FPSTR(web::kShell);
   page.replace("%T", String(t));
   page.replace("%L", tr(T_HTML_LANG));
@@ -430,7 +434,8 @@ void sendNavPage(const char *title, const char *current, const String &body,
   page.replace("%K", withScript ? String(FPSTR(web::kScript))
                  : withFlowScript ? String(FPSTR(web::kFlowScript))
                  : withInfoScript ? String(FPSTR(web::kInfoScript))
-                                  : String());
+                 : withUpdateScript ? String(FPSTR(web::kUpdateScript))
+                                    : String());
   // %B goes in last: the body carries values with percent signs and units, and
   // replacing the shell's tokens after that would read those as tokens.
   page.replace("%B", frame);
@@ -2254,6 +2259,115 @@ void handleLogFile() {
 }
 
 // ---------------------------------------------------------------------------
+// The online version check (/update's second section, /api/version.json)
+//
+// Deliberately only a check: the panel fetches the installer's device list
+// (a text of well under 2 kB) and compares its release with its own version.
+// Installing stays with the browser installer and the upload below - a
+// firmware download through the panel's TLS stack would be the heavy part,
+// and the browser already does it better. The one TLS handshake this costs
+// happens on the check, its result is cached for five minutes, and a failed
+// check (no internet, no Wi-Fi) is an answer, not an error page.
+// ---------------------------------------------------------------------------
+
+// Dotted-numeric compare ("1.10" > "1.9"): a trailing suffix ends a
+// component's number ("1.4-rc1" counts as 1.4) - good enough to order
+// releases, which is all this is used for.
+static bool versionNewerThan(const char *a, const char *b) {
+  for (;;) {
+    const int x = atoi(a), y = atoi(b);
+    if (x != y) {
+      return x > y;
+    }
+    const char *da = strchr(a, '.');
+    const char *db = strchr(b, '.');
+    if (da != nullptr && db == nullptr) {
+      return atoi(da + 1) > 0;
+    }
+    if (da == nullptr) {
+      return false; // a is exhausted: equal, or b has more components
+    }
+    a = da + 1;
+    b = db + 1;
+  }
+}
+
+static const char kLatestJsonUrl[] =
+    "https://fboor.github.io/rct-panel/install/devices.json";
+static char s_latestVersion[24] = "";
+static unsigned long s_latestAtMs = 0;
+
+static bool fetchLatestVersion(bool force) {
+  if (!force && s_latestVersion[0] != '\0' &&
+      millis() - s_latestAtMs < 300000ul) {
+    return true;
+  }
+#ifdef PANEL_SIM
+  return false; // the emulator has no network stack to ask with
+#else
+  WiFiClientSecure client;
+  client.setInsecure(); // a version list, not a secret: no CA bundle to carry
+  HTTPClient http;
+  http.setTimeout(15000);
+  if (!http.begin(client, kLatestJsonUrl)) {
+    return false;
+  }
+  const int code = http.GET();
+  if (code != 200) {
+    http.end();
+    return false;
+  }
+  const String body = http.getString();
+  http.end();
+  // "release": "v1.3" - the one field pack_web_install.sh keeps current.
+  const char *p = strstr(body.c_str(), "\"release\":");
+  if (p == nullptr) {
+    return false;
+  }
+  p = strchr(p, '"');
+  if (p == nullptr) {
+    return false;
+  }
+  const char *start = ++p; // past the opening quote of the value
+  const char *end = strchr(start, '"');
+  if (end == nullptr || end == start) {
+    return false;
+  }
+  if (*start == 'v') {
+    start++;
+  }
+  const size_t len = (size_t)(end - start);
+  if (len == 0 || len >= sizeof(s_latestVersion)) {
+    return false;
+  }
+  memcpy(s_latestVersion, start, len);
+  s_latestVersion[len] = '\0';
+  s_latestAtMs = millis();
+  return true;
+#endif
+}
+
+// GET /api/version.json - this build's version and the newest release on the
+// installer page. "?neu=1" ignores the five-minute cache (the check-again
+// button); a failed fetch answers ok=false instead of an error.
+static void handleApiVersion() {
+  const bool ok = fetchLatestVersion(s_server.hasArg("neu"));
+  String j;
+  j.reserve(120);
+  j += F("{\"cur\":");
+  jsonAddString(j, RCT_FW_VERSION);
+  j += F(",\"latest\":");
+  jsonAddString(j, ok ? s_latestVersion : "");
+  j += ok ? F(",\"newer\":") : F(",\"newer\":false,\"ok\":false}");
+  if (ok) {
+    j += versionNewerThan(s_latestVersion, RCT_FW_VERSION) ? F("true,\"ok\":true}")
+                                                           : F("false,\"ok\":true}");
+  }
+  s_server.sendHeader("Cache-Control", "no-store");
+  s_server.send(200, "application/json; charset=utf-8", j);
+}
+
+// ---------------------------------------------------------------------------
 // /update - firmware upload
 //
 // The Updater erases lazily: begin() only picks the target slot and mallocs a
@@ -2286,7 +2400,42 @@ void handleUpdatePage() {
   b += tr(T_BTN_FW_WRITE);
   b += F("</button>");
   b += F("</form>");
-  sendNavPage(tr(T_PAGE_UPDATE), "/update", b);
+
+  // The online check below the upload: what is installed here, and whether
+  // the installer page already carries a newer release. The check itself
+  // runs in the browser against /api/version.json (kUpdateScript); the
+  // installed line is rendered here, so it is right even before (and
+  // without) that answer.
+  b += F("<h2>");
+  b += tr(T_H_NETVERSION);
+  b += F("</h2>");
+  b += F("<div class=\"note\">");
+  b += tr(T_LBL_INSTALLED);
+  b += F(" <b>");
+  b += RCT_FW_VERSION_FULL;
+  b += F(" ");
+  b += RCT_LANG_NAME;
+  b += F("</b></div>");
+  b += F("<div class=\"note\" id=\"netversion\" data-checking=\"");
+  b += tr(T_NOTE_NET_CHECKING);
+  b += F("\" data-newer=\"");
+  b += tr(T_NOTE_NET_NEWER);
+  b += F("\" data-current=\"");
+  b += tr(T_NOTE_NET_CURRENT);
+  b += F("\" data-fail=\"");
+  b += tr(T_NOTE_NET_FAIL);
+  b += F("\">");
+  b += tr(T_NOTE_NET_CHECKING);
+  b += F("</div>");
+  b += F("<p><button class=\"btn gray\" id=\"netcheck\" type=\"button\">");
+  b += tr(T_BTN_CHECKAGAIN);
+  b += F("</button></p>");
+  b += F("<div class=\"note\">");
+  b += tr(T_NOTE_NET_INSTALL);
+  b += F(" <a href=\"https://fboor.github.io/rct-panel/install/\">"
+         "fboor.github.io/rct-panel/install/</a></div>");
+  sendNavPage(tr(T_PAGE_UPDATE), "/update", b, nullptr, false, false, false,
+              true);
 }
 
 // The code check, in one place: used before the write starts and again after it
@@ -2977,6 +3126,7 @@ void webStart() {
     s_server.on(Uri("/api/lcd.json"), HTTP_GET, handleApiLcd);
   s_server.on(Uri("/api/verlauf.json"), HTTP_GET, handleApiHistory);
   s_server.on(Uri("/api/info.json"), HTTP_GET, handleApiInfo);
+  s_server.on(Uri("/api/version.json"), HTTP_GET, handleApiVersion);
   s_server.on(Uri("/daten"), HTTP_GET, handleData);
   s_server.on(Uri("/bilder"), HTTP_GET, handleShots);
   s_server.on(Uri("/logs"), HTTP_GET, handleLogs);
