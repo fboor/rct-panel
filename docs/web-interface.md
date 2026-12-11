@@ -29,9 +29,11 @@ port 80 and the radio, never at the same time.
 | `/fluss`           | GET            | Energy flow: panel page 1 as a live SVG diagram, refreshed every 10 s  |
 | `/einstellungen` | GET / POST    | Device type, address, port, switched output, theme, maintenance; POST saves to NVS and restarts |
 | `/verlauf`        | GET            | 24 h and the history: line or band chart, period selection |
+| `/info`           | GET            | the panel's Info and Akku pages as two tables, refreshed every 10 s |
 | `/api/energie.json` | GET          | the energy figures of one period as numbers (`?zeitraum=tag\|monat\|jahr\|gesamt`) |
 | `/api/fluss.json`  | GET          | the current flow-diagram values, edge states and pill words as numbers |
 | `/api/verlauf.json` | GET          | the 24 h ring from RAM as numbers                     |
+| `/api/info.json`  | GET            | the 19 value texts of `/info`, in page order         |
 | `/daten`           | GET            | list of the CSV files in `/hist`                      |
 | `/daten/<name>`    | GET            | one CSV file, `?tail=<bytes>` for the last n bytes    |
 | `/bilder`          | GET            | list of the screenshots in `/shot`                    |
@@ -237,6 +239,18 @@ the power flows. The browser decides none of that: `flowState()` in
 `src/gui/FlowLayout.h` is the one place that decides which lines carry, for
 panel and web alike. Nodes a device does not have stay hidden, with the lines
 that end at them.
+
+### The info page
+
+`/info` shows the panel's Info page and Akku page as two tables: device
+identity, host and port, link state, the per-phase grid and PV figures,
+temperatures and frequency above; state of charge, battery power, current
+and voltage, temperature, next calibration, cycles, health and status
+below. The server formats every value the way the panel does and fills the
+page in, so it reads correctly without JavaScript; the info script then
+fetches `/api/info.json` immediately and every 10 s. The answer carries the
+19 finished texts in page order — the browser only writes them into the
+cells.
 
 ### The history page
 

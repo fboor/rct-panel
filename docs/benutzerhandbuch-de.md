@@ -506,6 +506,7 @@ nehmen Sie die IP-Adresse).
 | `/fluss` | Energiefluss: Stromlauf wie auf Panel-Seite 1, aktualisiert sich alle zehn Sekunden |
 | `/einstellungen` | Einstellungen: Gerätetyp, Adresse, Port, Schaltausgang, Theme, Wartung — *Speichern* startet das Panel neu |
 | `/verlauf` | Verlauf: Liniendiagramm über 24 Stunden, Tag, Woche, Monat |
+| `/info` | Info: Gerätedaten und Akkuwerte wie auf den Panel-Seiten *Info* und *Akku*, aktualisiert sich alle zehn Sekunden |
 | `/daten` | Liste der aufgezeichneten CSV-Dateien |
 | `/bilder` | Liste der gespeicherten Screenshots |
 | `/update` | Firmware aktualisieren |
@@ -550,6 +551,17 @@ Fließrichtung, eine graue Linie trägt keinen nennenswerten Strom.
 Die Seite lädt die Werte beim Öffnen und danach alle zehn Sekunden neu — ohne
 dass sich die Seite sichtbar neu aufbaut. Knoten, die das Gerät nicht hat
 (etwa ein Akku oder ein Hauszähler), fehlen samt ihren Linien.
+
+### Info und Akku
+
+Auf `/info` stehen die Inhalte der beiden Panel-Seiten *Info* und *Akku*
+als zwei Tabellen: oben Gerät, Software, Geräte-Host und -Port, Verbindung,
+Netz- und PV-Leistung je Phase beziehungsweise Eingang, Temperaturen und
+Netzfrequenz; darunter Ladezustand, Akku-Leistung, Strom und Spannung,
+Temperatur, nächste Kalibrierung, Ladezyklen, SOH und Akku-Status. Die
+Werte aktualisieren sich alle zehn Sekunden, ohne dass sich die Seite
+sichtbar neu aufbaut. Was das Gerät noch nicht gemeldet hat, steht als
+Strich — wie auf dem Panel.
 
 ### Verlauf
 

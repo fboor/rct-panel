@@ -498,6 +498,7 @@ use the IP address).
 | `/fluss` | Energy flow: flow diagram as on panel page 1, refreshed every ten seconds |
 | `/settings` | Settings: device type, address, port, switching output, theme, maintenance — *Save* restarts the panel |
 | `/history` | History: line diagram over 24 hours, day, week, month |
+| `/info` | Info: device data and battery values as on the panel pages *Info* and *Battery*, refreshed every ten seconds |
 | `/data` | List of recorded CSV files |
 | `/images` | List of saved screenshots |
 | `/update` | Update firmware |
@@ -543,6 +544,16 @@ grey line carries no appreciable power.
 The page loads the values when it opens and then every ten seconds — without
 visibly rebuilding the page. Nodes the device does not have (for example a
 battery or a house meter) are missing together with their lines.
+
+### Info and battery
+
+`/info` shows the contents of the two panel pages *Info* and *Battery* as
+two tables: above it device, software, device host and port, link, grid
+and PV power per phase or input, temperatures and grid frequency; below
+it state of charge, battery power, current and voltage, temperature, next
+calibration, cycles, health and battery status. The values refresh every
+ten seconds without visibly rebuilding the page. What the device has not
+reported yet stands as a dash — as on the panel.
 
 ### History
 
