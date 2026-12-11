@@ -284,8 +284,6 @@ const char *const kLang[T_COUNT] = {
     "Last data:",       // T_D_IF_LASTDATA
     "Uptime:",          // T_D_IF_UPTIME
     "Grid:",            // T_D_IF_L1
-    "",                 // T_D_IF_L2 (unused)
-    "",                 // T_D_IF_L3 (unused)
     "PV:",              // T_D_IF_PV
     "Core:",            // T_D_IF_CORE
     "Heatsink:",        // T_D_IF_HEATSINK

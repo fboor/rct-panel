@@ -299,8 +299,6 @@ enum LangId : int {
   T_D_IF_LASTDATA,
   T_D_IF_UPTIME,
   T_D_IF_L1,
-  T_D_IF_L2,
-  T_D_IF_L3,
   T_D_IF_PV,
   T_D_IF_CORE,
   T_D_IF_HEATSINK,
