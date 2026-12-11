@@ -76,15 +76,6 @@ enum LangId : int {
   // The complete <html lang> attribute, including the attribute itself.
   T_HTML_LANG,
 
-  // --- web: the heading over the four value cards -------------------------
-  T_H_CURRENT,
-
-  // --- web: the four value cards on the overview ---------------------------
-  T_CARD_GRID,
-  T_CARD_PV,
-  T_CARD_BATTERY,
-  T_CARD_LOAD,
-
   // --- web: the overview tables --------------------------------------------
   T_H_DEVICE,
   T_ROW_CONTROLLER,

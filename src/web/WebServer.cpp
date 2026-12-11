@@ -484,19 +484,18 @@ static void buildFlowDiagram(String &b);
 // under them. The device table lives at the end of /info now, the energy
 // bars on /fluss.
 
-// The four current-value cards ("Aktuell"): one per quantity the device
-// reports. Identical on the overview and at the top of the Energy page -
-// one builder, so the two cannot drift apart.
-//
-// The four values get a heading like the sections below them. They were
-// the one block on the overview without one, and above the diagram they
-// read as a header of the whole page rather than as the first section of
-// it.
-static void buildCurrentCards(String &b) {
+// The four day cards ("Heute"): the panel's Heute page as tiles -
+// Erzeugt, Verbrauch, Eingespeist, Autarkie, all counters of today.
+// Identical on the overview and at the top of the Energy page - one
+// builder, so the two cannot drift apart. The figures and their dashes
+// follow the panel's Heute page (GuiApp.cpp): through the panel's rules
+// (rulePeriod), a value whose counter the device does not have stays a
+// dash, and before the first frame of data every tile does.
+static void buildDayCards(String &b) {
   const DeviceState &s = deviceState();
   char v[40];
   b += F("<h2>");
-  b += tr(T_H_CURRENT);
+  b += tr(T_D_HEAD_HEUTE);
   b += F("</h2>");
   b += F("<div class=\"big\">");
   auto card = [&b, &v](LangId label, const char *value) {
@@ -506,31 +505,46 @@ static void buildCurrentCards(String &b) {
     b += value;
     b += F("</div></div>");
   };
-  // The same rule as the diagram on the panel: a card for a measurement
-  // that is not being taken shows a number that is not a measurement.
-  // Generation is always there, the other three only where the device has
-  // the meter behind them - and all four until it has answered once,
-  // because an RCT Power is what most of them are.
-  //
-  // Sign convention as on the panel and in the manual: net positive = draw
-  // from the grid, negative = feed-in. fmtNumLang: the decimal separator
-  // of this build, and no "-0,00 kW" for a grid power that is a rounding
-  // error below zero.
-  const bool alleVier = !s.caps.isKnown();
-  if (s.caps.gridMeter || alleVier) {
-    fmtNumLang(v, sizeof(v), "%.2f kW", (double)s.gridExchangeW / 1000.0);
-    card(T_CARD_GRID, v);
+
+  const PeriodValues day = rulePeriod(s, 0);
+  // Autarky as on the Heute page: self-consumption over consumption.
+  // No consumption (or no consumption meter) means no ratio.
+  float autarkie = 0.0f;
+  if (day.houseWh > 0.0f) {
+    autarkie = day.ownWh / day.houseWh * 100.0f;
+    if (autarkie < 0.0f) {
+      autarkie = 0.0f;
+    }
   }
-  fmtNumLang(v, sizeof(v), "%.2f kW", (double)ruleGenerationW(s) / 1000.0);
-  card(T_CARD_PV, v);
-  if (s.caps.battery || alleVier) {
-    fmtNumLang(v, sizeof(v), "%.0f %%", (double)s.socPct);
-    card(T_CARD_BATTERY, v);
+
+  if (s.haveData) {
+    fmtNumLang(v, sizeof(v), "%.1f kWh", (double)day.genWh / 1000.0);
+  } else {
+    snprintf(v, sizeof(v), "--");
   }
-  if (s.caps.houseMeter || alleVier) {
-    fmtNumLang(v, sizeof(v), "%.0f W", (double)ruleHouseW(s));
-    card(T_CARD_LOAD, v);
+  card(T_D_CARD_PRODUCED, v);
+
+  if (s.haveData && s.caps.houseMeter) {
+    fmtNumLang(v, sizeof(v), "%.2f kWh", (double)day.houseWh / 1000.0);
+  } else {
+    snprintf(v, sizeof(v), "--");
   }
+  card(T_D_CARD_CONSUMED, v);
+
+  if (s.haveData) {
+    fmtNumLang(v, sizeof(v), "%.1f kWh", (double)day.feedWh / 1000.0);
+  } else {
+    snprintf(v, sizeof(v), "--");
+  }
+  card(T_D_CARD_FEDIN, v);
+
+  if (s.haveData && ruleOwnKnown(s) && day.houseWh > 0.0f) {
+    fmtNumLang(v, sizeof(v), "%.0f %%", (double)autarkie);
+  } else {
+    snprintf(v, sizeof(v), "--");
+  }
+  card(T_D_CARD_SELF, v);
+
   b += F("</div>");
 }
 
@@ -538,7 +552,7 @@ void handleRoot() {
   String b;
   b.reserve(4800);
 
-  buildCurrentCards(b);
+  buildDayCards(b);
 
   // Panel page 1 under the cards: the flow diagram, live from
   // /api/fluss.json every 10 s (the flow script). It stands where the
@@ -1501,7 +1515,7 @@ static void buildFlowDiagram(String &b) {
 
 }
 
-// GET /fluss - the Energy page: the overview's four current-value cards at
+// GET /fluss - the Energy page: the overview's four day cards at
 // the top, then the panel's energy bars by period (the section that used
 // to stand on the overview) under their own "Overview" heading - the word
 // the panel gives the page these bars came from. The chart script
@@ -1511,7 +1525,7 @@ static void buildFlowDiagram(String &b) {
 void handleFlow() {
   String b;
   b.reserve(1500);
-  buildCurrentCards(b);
+  buildDayCards(b);
   b += F("<h2>");
   b += tr(T_D_HEAD_OVERVIEW);
   b += F("</h2>");

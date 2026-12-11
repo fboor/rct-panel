@@ -40,15 +40,6 @@ const char *const kLang[T_COUNT] = {
     "Zur Startseite",                   // T_MSG_TO_HOME
     "lang=\"de\"",                       // T_HTML_LANG
 
-    // --- web: the heading above the four tiles -------------------------------
-    "Aktuell",                         // T_H_CURRENT
-
-    // --- web: the four value cards on the overview -------------------------
-    "Netz",                             // T_CARD_GRID
-    "PV",                               // T_CARD_PV
-    "Akku",                             // T_CARD_BATTERY
-    "Verbrauch",                        // T_CARD_LOAD
-
     // --- web: the overview tables ------------------------------------------
     "Ger&auml;t",                       // T_H_DEVICE
     "Firmware Steuerger&auml;t",        // T_ROW_CONTROLLER
