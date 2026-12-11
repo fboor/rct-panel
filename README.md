@@ -42,6 +42,7 @@ Updates can be installed through the local web interface easily.
 
 ## ChangeLog
 
+- **1.3**: Major web interface rework. Island status display i overview. Improved power management and status displays.
 - **1.2**: More performance improvement: chart draw, display beam timing tuned. Island mode displayed in overview; battery status/balancing details improved; event log is kept on SD/card now; various UI/docs/build cleanups.
 - **1.1**: RCT device polling redesigned (behaves like the Android app now), lower load and fewer stalls (batch/loop tweaks, SD work off draw core), major GUI performance optimisations (project `-O2`, LVGL style/font cache and touch/refresh timing).
 - **1.0**: Inital release with support for two display modules, RCT Power inverters and OpenInverterGateway, binary images for English and German firmware images.
@@ -64,7 +65,7 @@ Some info is in [`docs/hardware.md`](docs/hardware.md).
 
 ### Supported inverters / devices
 
-- **RCT Power Storage DC** (e.g. DC 4.0, DC 6.0, DC 8.0, DC 10.0, DC 13.0 and related variants in the same family). 
+- **RCT Power Storage DC** (e.g. DC 4.0, DC 6.0, DC 8.0, DC 10.0 and similar). 
     Tested with a **RCT Power Storage DC 10.0**.
 - **Growatt inverters with Shine-WiFi-S / Shine-WiFi-X** via [OpenInverterGateway](https://github.com/OpenInverterGateway/OpenInverterGateway). 
     Tested with **Growatt MIC 1000-TL-X and 1000 S**.
