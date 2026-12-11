@@ -503,7 +503,7 @@ nehmen Sie die IP-Adresse).
 | Adresse | Inhalt |
 |---|---|
 | `/` | Übersicht: eine Karte je Zähler des Geräts (Netz, PV, Akku, Karte), darunter der Stromlauf wie auf Panel-Seite 1, aktualisiert sich alle zehn Sekunden |
-| `/fluss` | Energie: die fünf Energiebalken mit Zeitraumwahl Tag, Monat, Jahr, Gesamt |
+| `/fluss` | Energie: oben die vier aktuellen Werte wie auf der Start-Seite, darunter die fünf Energiebalken mit Zeitraumwahl Tag, Monat, Jahr, Gesamt |
 | `/einstellungen` | Einstellungen: Gerätetyp, Adresse, Port, Schaltausgang, Theme, Wartung — *Speichern* startet das Panel neu |
 | `/verlauf` | Verlauf: Liniendiagramm über 24 Stunden, Tag, Woche, Monat |
 | `/info` | Info: Gerätedaten und Akkuwerte wie auf den Panel-Seiten *Info* und *Akku*, aktualisiert sich alle zehn Sekunden |
@@ -537,7 +537,8 @@ Haus–Netz, und der Netz-Turm ist rot durchgestrichen.
 
 ### Energie
 
-Auf `/fluss` stehen fünf Balken — PV-Erzeugung, Eigenverbrauch,
+Auf `/fluss` stehen oben dieselben vier Kacheln wie auf der Start-Seite,
+darunter fünf Balken — PV-Erzeugung, Eigenverbrauch,
 Netzeinspeisung, Netzbezug, Verbrauch — mit dem Zahlenwert darüber. Darüber
 wählen Sie den Zeitraum: **Tag, Monat, Jahr, Gesamt**. Wortlaut, Farben und
 Reihenfolge sind dieselben wie auf der Panel-Seite *Energie*; rechts oben
@@ -563,8 +564,8 @@ als zwei Tabellen: oben Gerät, Software, Geräte-Host und -Port, Verbindung,
 Netz- und PV-Leistung je Phase beziehungsweise Eingang, Temperaturen und
 Netzfrequenz; darunter Ladezustand, Akku-Leistung, Strom und Spannung,
 Temperatur, nächste Kalibrierung, Ladezyklen, SOH und Akku-Status. Am Ende
-steht die Tabelle *Gerät* — Wechselrichter-Status, Name, Firmware-Stände,
-Fahrslot, Laufzeit, freier Speicher, SD-Karte und -Takt, Adresse des Panels.
+steht die Tabelle *Gerät* — Firmware-Stände, Fahrslot, Laufzeit, freier
+Speicher, SD-Karte und -Takt, Adresse des Panels.
 Die
 Werte aktualisieren sich alle zehn Sekunden, ohne dass sich die Seite
 sichtbar neu aufbaut. Was das Gerät noch nicht gemeldet hat, steht als

@@ -495,7 +495,7 @@ use the IP address).
 | Address | Content |
 |---|---|
 | `/` | Overview: one card per meter of the device (grid, PV, battery, card), below them the flow diagram as on panel page 1, refreshed every ten seconds |
-| `/fluss` | Energy: the five energy bars with period choice Day, Month, Year, Total |
+| `/fluss` | Energy: at the top the four current values as on the start page, below them the five energy bars with period choice Day, Month, Year, Total |
 | `/settings` | Settings: device type, address, port, switching output, theme, maintenance — *Save* restarts the panel |
 | `/history` | History: line diagram over 24 hours, day, week, month |
 | `/info` | Info: device data and battery values as on the panel pages *Info* and *Battery*, refreshed every ten seconds |
@@ -530,7 +530,8 @@ and the grid tower is crossed out in red.
 
 ### Energy
 
-On `/fluss` are five bars — PV generation, self-consumption,
+On `/fluss` stand the same four cards as on the start page at the top,
+below them five bars — PV generation, self-consumption,
 grid feed-in, grid draw, consumption — with the numerical value above. Above
 that, you select the period: **Day, Month, Year, Total**. Wording, colors and
 order are the same as on the panel page *Energy*; at the top right
@@ -556,7 +557,7 @@ two tables: above it device, software, device host and port, link, grid
 and PV power per phase or input, temperatures and grid frequency; below
 it state of charge, battery power, current and voltage, temperature, next
 calibration, cycles, health and battery status. At the end stands the
-*Device* table — inverter status, name, firmware versions, running slot,
+*Device* table — firmware versions, running slot,
 uptime, free memory, SD card and its clock, the panel's address. The values refresh every
 ten seconds without visibly rebuilding the page. What the device has not
 reported yet stands as a dash — as on the panel.

@@ -33,7 +33,7 @@ port 80 and the radio, never at the same time.
 | `/api/energie.json` | GET          | the energy figures of one period as numbers (`?zeitraum=tag\|monat\|jahr\|gesamt`) |
 | `/api/fluss.json`  | GET          | the current flow-diagram values, edge states and pill words as numbers |
 | `/api/verlauf.json` | GET          | the 24 h ring from RAM as numbers                     |
-| `/api/info.json`  | GET            | the 30 value texts of `/info`, in page order         |
+| `/api/info.json`  | GET            | the 28 value texts of `/info`, in page order         |
 | `/daten`           | GET            | list of the CSV files in `/hist`                      |
 | `/daten/<name>`    | GET            | one CSV file, `?tail=<bytes>` for the last n bytes    |
 | `/bilder`          | GET            | list of the screenshots in `/shot`                    |
@@ -233,11 +233,12 @@ driven by the `island` field of `/api/fluss.json`.
 
 ### The energy page
 
-`/fluss` carries five bars (generation, own consumption, feed-in, grid draw,
-consumption) with the value as text above them and a period switch **Tag | Monat |
-Jahr | Gesamt** above that — wording, colours and order as on the panel page
-*Energie*. The bars used to stand on the overview, where the flow diagram
-stands now.
+`/fluss` carries the overview's four current-value cards at the top,
+identical to the overview's, and below them five bars (generation, own
+consumption, feed-in, grid draw, consumption) with the value as text above
+them and a period switch **Tag | Monat | Jahr | Gesamt** above that —
+wording, colours and order as on the panel page *Energie*. The bars used
+to stand on the overview, where the flow diagram stands now.
 
 They are fetched **once** on load and on a period switch, not polled. The
 values are counters, a page from ten minutes ago is at worst ten minutes old,
@@ -249,18 +250,19 @@ and reloading is one tap.
 identity, host and port, link state, the per-phase grid and PV figures,
 temperatures and frequency above; state of charge, battery power, current
 and voltage, temperature, next calibration, cycles, health and status
-below. At the end stands the device table — inverter status, name, firmware
-versions, running slot, uptime, free memory, SD card and its clock, the
-panel's own address — that used to end the overview; its rows refresh with
-the rest. The server formats every value the way the panel does and fills
-the page in, so it reads correctly without JavaScript; the info script then
-fetches `/api/info.json` immediately and every 10 s. The answer carries the
-30 finished texts in page order — the browser only writes them into the
-cells.
+below. At the end stands the device table — firmware versions, running slot,
+uptime, free memory, SD card and its clock, the panel's own address — that
+used to end the overview; its rows refresh with the rest. The server formats
+every value the way the panel does and fills the page in, so it reads
+correctly without JavaScript; the info script then fetches `/api/info.json`
+immediately and every 10 s. The answer carries the 28 finished texts in page
+order — the browser only writes them into the cells.
 
 ### The history page
 
-Four areas, one state:
+Four areas, one state. The heading above the chart names the range shown:
+*24 h Verlauf* in the live view, *Tages-* / *Wochen-* / *Monatsverlauf* in the
+file views:
 
 * **24 h** from `/api/verlauf.json`, without card access. Updates itself every
   5 s — unlike the overview there is nothing on this page that somebody types into,
