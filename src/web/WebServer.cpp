@@ -949,9 +949,9 @@ static void handleApiFlow() {
 // a few hundred bytes per refresh; the drawing is the browser's.
 //
 // Geometry: a fixed viewBox the browser scales, modelled on the panel's
-// ring - the house is the hub, PV, grid and battery stand on an ellipse
+// ring - the house is the hub, PV, grid and battery stand on a circle
 // around it, the spokes to the hub are straight and the three outer ways
-// follow the ellipse. Every edge path carries its midpoint vertex, where
+// follow the circle. Every edge path carries its midpoint vertex, where
 // the chevron sits (marker-mid) as the panel's arrowhead sits on its
 // sector's middle, and both directions in data-f/data-r (an arc's sweep
 // flag flips with its direction, so swapping ends alone would not do).
@@ -1007,32 +1007,34 @@ void handleFlow() {
   // The ring itself, behind the sectors: the panel draws it whenever the
   // house and the grid are there, so the diagram keeps its shape even when
   // nothing is moving. The three outer edges below lie on it and colour
-  // their sector over it.
+  // their sector over it. It is a circle - centre (180,147), radius 121,
+  // the circumcircle of the three outer nodes - so all three arcs share
+  // one centre instead of following an ellipse around the hub.
   if (showH && showG) {
-    b += F("<ellipse cx=\"180\" cy=\"160\" rx=\"132\" ry=\"108\" fill=\"none\" "
+    b += F("<circle cx=\"180\" cy=\"147\" r=\"121\" fill=\"none\" "
            "stroke=\"#ccd1d8\" stroke-width=\"1.5\"/>");
   }
 
   // The six edges, forward and reversed, order as flowEdgesWeb(): PV->Haus,
   // PV->Netz, PV->Akku, Akku->Haus, Akku->Netz, Netz->Haus. Hub (180,160);
-  // the outer nodes stand on the ellipse rx=132, ry=108 at the panel's
-  // angles - PV (66,106), grid (294,106), battery (180,268) - so the outer
-  // ways are its arcs, halved at their middles for the chevron. Ends run to
+  // the outer nodes - PV (66,106), grid (294,106), battery (180,268) - stand
+  // on the circle above, so the outer ways are its arcs, halved at their
+  // middles (180,26), (81,217) and (279,217) for the chevron. Ends run to
   // the node centres; the circles, drawn after, cover them.
   static const char kF[6][64] = {
       "M66,106 L123,133 L180,160",
-      "M66,106 A132,108 0,0,1 180,52 A132,108 0,0,1 294,106",
-      "M66,106 A132,108 0,0,0 66,214 A132,108 0,0,0 180,268",
+      "M66,106 A121,121 0,0,1 180,26 A121,121 0,0,1 294,106",
+      "M66,106 A121,121 0,0,0 81,217 A121,121 0,0,0 180,268",
       "M180,268 L180,214 L180,160",
-      "M180,268 A132,108 0,0,0 294,214 A132,108 0,0,0 294,106",
+      "M180,268 A121,121 0,0,0 279,217 A121,121 0,0,0 294,106",
       "M294,106 L237,133 L180,160",
   };
   static const char kR[6][64] = {
       "M180,160 L123,133 L66,106",
-      "M294,106 A132,108 0,0,0 180,52 A132,108 0,0,0 66,106",
-      "M180,268 A132,108 0,0,1 66,214 A132,108 0,0,1 66,106",
+      "M294,106 A121,121 0,0,0 180,26 A121,121 0,0,0 66,106",
+      "M180,268 A121,121 0,0,1 81,217 A121,121 0,0,1 66,106",
       "M180,160 L180,214 L180,268",
-      "M294,106 A132,108 0,0,1 294,214 A132,108 0,0,1 180,268",
+      "M294,106 A121,121 0,0,1 279,217 A121,121 0,0,1 180,268",
       "M180,160 L237,133 L294,106",
   };
   char lb[384];
