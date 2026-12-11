@@ -47,15 +47,15 @@ static const char kStyle[] PROGMEM = R"(
 *{box-sizing:border-box}
 body{margin:0;font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:#f2f4f6;color:#1d2530}
 .wrap{max-width:760px;margin:0 auto;padding:0 0 40px}
-header{background:#2f6fb5;color:#fff;padding:14px 16px}
+header{background:#2f6fb5;color:#fff;padding:10px 16px}
 header h1{margin:0;font-size:19px;font-weight:600}
 nav{background:#fff;border-bottom:1px solid #dfe3e8;overflow-x:auto;white-space:nowrap}
-nav a{display:inline-block;padding:12px 16px;color:#2f6fb5;text-decoration:none;font-size:15px;border-bottom:3px solid transparent}
+nav a{display:inline-block;padding:9px 16px;color:#2f6fb5;text-decoration:none;font-size:15px;border-bottom:3px solid transparent}
 nav a.on{color:#1d2530;border-bottom-color:#2f6fb5;font-weight:600}
 /* Five entries no longer fit on a narrow phone in the longer of the two
    languages. Tighter padding keeps them all on one line; the strip still
    scrolls sideways if a build spells them even longer. */
-@media(max-width:400px){nav a{padding:12px 11px;font-size:14px}}
+@media(max-width:400px){nav a{padding:9px 11px;font-size:14px}}
 main{padding:16px}
 h2{font-size:16px;margin:22px 0 8px}
 h2:first-child{margin-top:0}
