@@ -151,8 +151,7 @@ const char *const kLang[T_COUNT] = {
     "Firmware schreiben",                // T_BTN_FW_WRITE
     "Datei <code>firmware.bin</code> aus dem Build-Ordner w&auml;hlen. "
     "Das Panel bleibt w&auml;hrend des Schreibens bedienbar und startet "
-    "danach neu. L&auml;uft ein Update schief, startet das Panel mit der "
-    "bisherigen Firmware weiter.",                              // T_NOTE_FIRMWARE
+    "danach neu.",                              // T_NOTE_FIRMWARE
     "Version aus dem Netz",                                     // T_H_NETVERSION
     "Installiert:",                                             // T_LBL_INSTALLED
     "Suche nach der neuesten Version ...",                      // T_NOTE_NET_CHECKING

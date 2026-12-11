@@ -146,8 +146,7 @@ const char *const kLang[T_COUNT] = {
     "Update firmware",                  // T_H_FIRMWARE
     "Write firmware",                   // T_BTN_FW_WRITE
     "Choose the <code>firmware.bin</code> file from the build folder. The "
-    "panel stays usable while it is being written and restarts afterwards. If "
-    "an update goes wrong, the panel carries on with the previous firmware.",
+    "panel stays usable while it is being written and restarts afterwards.",
                                                       // T_NOTE_FIRMWARE
     "Version from the network",                                // T_H_NETVERSION
     "Installed:",                                              // T_LBL_INSTALLED
