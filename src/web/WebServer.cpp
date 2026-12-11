@@ -1503,15 +1503,18 @@ static void buildFlowDiagram(String &b) {
 
 // GET /fluss - the Energy page: the overview's four current-value cards at
 // the top, then the panel's energy bars by period (the section that used
-// to stand on the overview). The page title says "Energy", so the bars
-// section carries no heading of its own. The chart script (kScript) draws
-// the bars from /api/energie.json, as it did on the overview; the flow
-// diagram that shared this route's name has moved to the overview, where
-// its script went with it.
+// to stand on the overview) under their own "Overview" heading - the word
+// the panel gives the page these bars came from. The chart script
+// (kScript) draws the bars from /api/energie.json, as it did on the
+// overview; the flow diagram that shared this route's name has moved to
+// the overview, where its script went with it.
 void handleFlow() {
   String b;
   b.reserve(1500);
   buildCurrentCards(b);
+  b += F("<h2>");
+  b += tr(T_D_HEAD_OVERVIEW);
+  b += F("</h2>");
   buildEnergyBars(b);
   sendNavPage(tr(T_PAGE_FLOW), "/fluss", b, nullptr, true);
 }
