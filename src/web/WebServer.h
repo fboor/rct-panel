@@ -4,6 +4,7 @@
 // the home network. It serves four things:
 //
 //   /          overview: live values, card status, firmware, IP address
+//   /fluss     the flow diagram of panel page 1, refreshed every 10 s
 //   /daten     the logged CSV files, downloadable, whole or as a tail
 //   /bilder    the screenshots taken on the panel
 //   /update    firmware update by upload (OTA)

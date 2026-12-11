@@ -49,6 +49,7 @@
 enum LangId : int {
   // --- web: navigation and page titles -------------------------------------
   T_NAV_HOME = 0,
+  T_NAV_FLOW,
   T_NAV_VERLAUF,
   T_NAV_EVENTS,
   T_NAV_DATA,
@@ -60,6 +61,7 @@ enum LangId : int {
   // it is still an ID, so a build that wants another name has one place to
   // change it in.
   T_PAGE_ROOT,
+  T_PAGE_FLOW,
   T_PAGE_VERLAUF,
   T_PAGE_EVENTS,
   T_PAGE_DATA,

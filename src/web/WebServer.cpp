@@ -7,6 +7,7 @@
 //   /                      overview
 //   /api/energie.json      the energy figures of one period, as numbers
 //   /api/fluss.json        the flow diagram's numbers (panel page 1), as numbers
+//   /fluss                 panel page 1 (the flow diagram) as a web page, live
 //   /api/verlauf.json      the 24 h ring, as numbers
 //   /api/px.json           what our own code put on the bus (see handleApiPixel)
 //   /api/lcd.json          the panel's sync idle levels, changeable at runtime
@@ -290,6 +291,7 @@ void addNav(String &page, const char *current) {
     const char *href;
     LangId label;
   } items[] = {{"/", T_NAV_HOME},
+               {"/fluss", T_NAV_FLOW},
                {"/verlauf", T_NAV_VERLAUF},
                {"/ereignisse", T_NAV_EVENTS},
                {"/bilder", T_NAV_SHOTS},
@@ -355,13 +357,16 @@ void addBarAttrs(String &b) {
 //
 // withScript sends the chart logic and the chart script with the page. Only the
 // pages that have a chart pay for them: together about 30 kB, and a page without
-// a chart would only run them to find nothing to draw.
+// a chart would only run them to find nothing to draw. withFlowScript sends the
+// flow page's own small script instead (web::kFlowScript, /fluss only), in the
+// same %K slot.
 //
 // They are two placeholders and not one concatenation on purpose: each is a
 // flash string that becomes a String only for the moment of the replace, where
 // a joined string would be a second copy of both.
 void sendNavPage(const char *title, const char *current, const String &body,
-                 const char *refreshTag = nullptr, bool withScript = false) {
+                 const char *refreshTag = nullptr, bool withScript = false,
+                 bool withFlowScript = false) {
   char t[48];
   escape(title, t, sizeof(t));
   String frame;
@@ -377,6 +382,7 @@ void sendNavPage(const char *title, const char *current, const String &body,
   page.reserve(strlen_P(web::kShell) + strlen_P(web::kStyle) + frame.length() +
                strlen(t) +
                (withScript ? strlen_P(web::kLogic) + strlen_P(web::kScript) : 0) +
+               (withFlowScript ? strlen_P(web::kFlowScript) : 0) +
                64);
   page = FPSTR(web::kShell);
   page.replace("%T", String(t));
@@ -388,7 +394,9 @@ void sendNavPage(const char *title, const char *current, const String &body,
   // fails on the first call with "rpDayKey is not defined" - which is exactly
   // what happened before this had two placeholders.
   page.replace("%J", withScript ? String(FPSTR(web::kLogic)) : String());
-  page.replace("%K", withScript ? String(FPSTR(web::kScript)) : String());
+  page.replace("%K", withScript ? String(FPSTR(web::kScript))
+                 : withFlowScript ? String(FPSTR(web::kFlowScript))
+                                  : String());
   // %B goes in last: the body carries values with percent signs and units, and
   // replacing the shell's tokens after that would read those as tokens.
   page.replace("%B", frame);
@@ -929,6 +937,172 @@ static void handleApiFlow() {
   }
   j += F("]}");
   s_server.send(200, "application/json; charset=utf-8", j);
+}
+
+// GET /fluss - panel page 1 (the flow diagram) as a web page.
+//
+// The page ships with this moment's values filled in - node numbers in the
+// panel's own format (fmtPower), lines already coloured and pointed the way
+// the power flows - so it reads correctly without JavaScript. The flow
+// script (web::kFlowScript in pages.h) then redraws it from /api/fluss.json
+// every 10 s, the device poll interval. The panel's share is one handler and
+// a few hundred bytes per refresh; the drawing is the browser's.
+//
+// Geometry: a fixed viewBox the browser scales. The line ends stop at the
+// node circles, and every line also carries its forward direction in
+// data-x1..y2 - the script swaps the live ends for a reversed flow, so it
+// needs the reference direction somewhere the swap cannot reach. Nodes and
+// lines a device does not have (no house meter, no battery) go out hidden
+// and stay hidden: the same caps answer governs both.
+void handleFlow() {
+  const DeviceState &s = deviceState();
+  const FlowState st = flowState(s, false);
+  int edges[6][2];
+  flowEdgesWeb(st, edges);
+  FlowPillWeb pills[3];
+  flowPillsWeb(s, st, pills);
+  const bool alle = !s.caps.isKnown();
+  const bool showH = s.caps.houseMeter || alle;
+  const bool showG = s.caps.gridMeter || alle;
+  const bool showB = s.caps.battery || alle;
+  const bool eshow[6] = {showH, showG, showB, showH && showB,
+                        showG && showB, showH && showG};
+
+  String b;
+  b.reserve(2600);
+  b += F("<style>"
+         ".fl{width:100%;height:auto;display:block}"
+         ".node{fill:#fff;stroke:#9aa5b1;stroke-width:1.5}"
+         ".nl{font-size:12px;fill:#5a6672;text-anchor:middle}"
+         ".nv{font-size:13px;font-weight:600;fill:#1d2530;text-anchor:middle}"
+         ".nvsm{font-size:11px}"
+         ".pills{display:flex;gap:6px;margin-top:10px}"
+         ".pill{flex:1;text-align:center;border-radius:8px;padding:9px 4px;"
+         "font-size:14px;background:#e8ebef;color:#5a6672}"
+         ".pill.p1{background:#12a40a;color:#fff}"
+         ".pill.p2{background:#f48756;color:#fff}"
+         ".pill.p3{background:#ca0c0f;color:#fff}"
+         "</style>");
+  b += F("<div class=\"chart\"><svg class=\"fl\" viewBox=\"0 0 360 320\" role=\"img\">");
+  b += F("<defs>");
+  b += F("<marker id=\"mOn\" viewBox=\"0 0 10 10\" refX=\"8\" refY=\"5\" "
+         "markerUnits=\"userSpaceOnUse\" markerWidth=\"10\" markerHeight=\"10\" "
+         "orient=\"auto-start-reverse\"><path d=\"M0,0 L10,5 L0,10 z\" fill=\"#ca0c0f\"/></marker>");
+  b += F("<marker id=\"mOff\" viewBox=\"0 0 10 10\" refX=\"8\" refY=\"5\" "
+         "markerUnits=\"userSpaceOnUse\" markerWidth=\"10\" markerHeight=\"10\" "
+         "orient=\"auto-start-reverse\"><path d=\"M0,0 L10,5 L0,10 z\" fill=\"#9aa5b1\"/></marker>");
+  b += F("</defs>");
+
+  // The six edges, forward direction, order as flowEdgesWeb(): PV->Haus,
+  // PV->Netz, PV->Akku, Akku->Haus, Akku->Netz, Netz->Haus. Ends stop at
+  // the node circles (PV/Netz r=30, Haus r=34, Akku r=30).
+  static const int kE[6][4] = {
+      {88, 82, 153, 131},   // PV -> Haus
+      {94, 64, 266, 64},    // PV -> Netz
+      {79, 90, 165, 238},   // PV -> Akku
+      {180, 234, 180, 186}, // Akku -> Haus
+      {195, 238, 281, 90},  // Akku -> Netz
+      {272, 82, 207, 131},  // Netz -> Haus
+  };
+  char lb[256];
+  for (int i = 0; i < 6; i++) {
+    const int x1 = edges[i][1] ? kE[i][2] : kE[i][0];
+    const int y1 = edges[i][1] ? kE[i][3] : kE[i][1];
+    const int x2 = edges[i][1] ? kE[i][0] : kE[i][2];
+    const int y2 = edges[i][1] ? kE[i][1] : kE[i][3];
+    snprintf(lb, sizeof(lb),
+             "<line id=\"e%d\" x1=\"%d\" y1=\"%d\" x2=\"%d\" y2=\"%d\" "
+             "data-x1=\"%d\" data-y1=\"%d\" data-x2=\"%d\" data-y2=\"%d\" "
+             "stroke=\"%s\" stroke-width=\"2.5\" marker-end=\"url(#%s)\"%s/>",
+             i, x1, y1, x2, y2, kE[i][0], kE[i][1], kE[i][2], kE[i][3],
+             edges[i][0] ? "#ca0c0f" : "#9aa5b1",
+             edges[i][0] ? "mOn" : "mOff",
+             eshow[i] ? "" : " style=\"display:none\"");
+    b += lb;
+  }
+
+  char v[24];
+  auto nodeText = [&b](const char *id, int x, int y, const char *cls,
+                       const char *t) {
+    char tb[96];
+    if (id != nullptr) {
+      snprintf(tb, sizeof(tb), "<text id=\"%s\" x=\"%d\" y=\"%d\" class=\"%s\">%s</text>",
+               id, x, y, cls, t);
+    } else {
+      snprintf(tb, sizeof(tb), "<text x=\"%d\" y=\"%d\" class=\"%s\">%s</text>",
+               x, y, cls, t);
+    }
+    b += tb;
+  };
+  auto power = [&v](bool show, float w) -> const char * {
+    if (show) {
+      fmtPower(v, sizeof(v), w);
+    } else {
+      strlcpy(v, "--", sizeof(v));
+    }
+    return v;
+  };
+
+  // PV - the node that always exists.
+  b += F("<g id=\"nPv\"><circle cx=\"64\" cy=\"64\" r=\"30\" class=\"node\"/>");
+  nodeText(nullptr, 64, 58, "nl", tr(T_CARD_PV));
+  nodeText("vPv", 64, 77, "nv", power(s.haveData, ruleGenerationW(s)));
+  b += F("</g>");
+
+  // Grid, with the island mark beside it while the grid is gone.
+  snprintf(lb, sizeof(lb),
+           "<g id=\"nGrid\"%s><circle cx=\"296\" cy=\"64\" r=\"30\" class=\"node\"/>",
+           showG ? "" : " style=\"display:none\"");
+  b += lb;
+  nodeText(nullptr, 296, 58, "nl", tr(T_CARD_GRID));
+  nodeText("vGrid", 296, 77, "nv", power(s.haveData && showG, s.gridExchangeW));
+  b += F("</g>");
+  const bool isl = s.islandMode && s.islandKnown && showG;
+  snprintf(lb, sizeof(lb),
+           "<text id=\"isl\" x=\"330\" y=\"36\" font-size=\"16\" fill=\"#ca0c0f\" "
+           "text-anchor=\"middle\"%s>&#9888;</text>",
+           isl ? "" : " style=\"display:none\"");
+  b += lb;
+
+  // House - the hub.
+  snprintf(lb, sizeof(lb),
+           "<g id=\"nHouse\"%s><circle cx=\"180\" cy=\"152\" r=\"34\" class=\"node\"/>",
+           showH ? "" : " style=\"display:none\"");
+  b += lb;
+  nodeText(nullptr, 180, 146, "nl", tr(T_CARD_LOAD));
+  nodeText("vHouse", 180, 166, "nv", power(s.haveData && showH, ruleHouseW(s)));
+  b += F("</g>");
+
+  // Battery: state of charge inside the node, power under it.
+  snprintf(lb, sizeof(lb),
+           "<g id=\"nBat\"%s><circle cx=\"180\" cy=\"264\" r=\"30\" class=\"node\"/>",
+           showB ? "" : " style=\"display:none\"");
+  b += lb;
+  nodeText(nullptr, 180, 252, "nl", tr(T_CARD_BATTERY));
+  char soc[16];
+  if (s.haveData && showB) {
+    snprintf(soc, sizeof(soc), "%.0f %%", (double)s.socPct);
+  } else {
+    soc[0] = '\0';
+  }
+  nodeText("vSoc", 180, 269, "nv", soc);
+  nodeText("vBat", 180, 285, "nv nvsm", power(s.haveData && showB, s.batW));
+  b += F("</g>");
+
+  b += F("</svg></div>");
+
+  // The three pills under the diagram, words and colours as on the panel.
+  b += F("<div class=\"pills\">");
+  for (int i = 0; i < 3; i++) {
+    char eb[48];
+    escape(pills[i].word, eb, sizeof(eb));
+    snprintf(lb, sizeof(lb), "<span class=\"pill p%d\" id=\"pill%d\">%s</span>",
+             pills[i].state, i, eb);
+    b += lb;
+  }
+  b += F("</div>");
+
+  sendNavPage(tr(T_PAGE_FLOW), "/fluss", b, nullptr, false, true);
 }
 
 // GET /verlauf - the 24 h line chart and the history browser.
@@ -2349,6 +2523,7 @@ void webStart() {
   // Plain URIs match exactly (Uri::canHandle), so the file routes need the
   // brace form: "/daten/{}" takes the name as path argument 0.
   s_server.on(Uri("/"), HTTP_GET, handleRoot);
+  s_server.on(Uri("/fluss"), HTTP_GET, handleFlow);
   s_server.on(Uri("/verlauf"), HTTP_GET, handleVerlauf);
   s_server.on(Uri("/ereignisse"), HTTP_GET, handleEvents);
   s_server.on(Uri("/api/energie.json"), HTTP_GET, handleApiEnergy);

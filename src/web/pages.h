@@ -1189,6 +1189,94 @@ if(document.readyState==='loading'){
 }
 )";
 
+// The flow page's drawing (/fluss, panel page 1 as a web page). Separate from
+// kScript on purpose: about 30 kB of chart code must not ride along on a page
+// that has no chart, and this page has no chart to pay for. The panel sends
+// numbers, booleans and pill words (/api/fluss.json); this block only colours
+// lines, points arrows and formats values. Which line carries something is
+// the panel's decision (flowState in FlowLayout.h) - nothing here re-decides
+// a flow, so there is no second set of thresholds to keep straight.
+//
+// The six edges, in the order /api/fluss.json sends them. Each line in the
+// markup carries its forward direction in x1/y1/x2/y2; "reversed" swaps the
+// ends. 0: solar to house, 1: solar to grid, 2: solar to battery,
+// 3: battery to house, 4: battery to grid, 5: grid to house.
+static const char kFlowScript[] PROGMEM = R"(
+function rpFlowEl(id){return document.getElementById(id);}
+// A power like the panel writes it (fmtPower in NumFmt.h): whole watts below
+// a rounded 1 kW, kilowatts with two places above, comma or point by the
+// page's language.
+function rpFlowFmt(w){
+  var de=document.documentElement.lang.indexOf('de')>=0;
+  if(Math.round(Math.abs(w))<1000){return Math.round(w)+' W';}
+  var kw=(w/1000).toFixed(2);
+  if(parseFloat(kw)===0){kw='0.00';}
+  if(de){kw=kw.replace('.',',');}
+  return kw+' kW';
+}
+function rpFlowLine(i,active,rev,show){
+  var el=rpFlowEl('e'+i);
+  if(!el){return;}
+  el.style.display=show?'':'none';
+  if(!show){return;}
+  // The forward direction rides in data-x1..y2: the server already ships the
+  // line pointing the way the power flows at page load, so the live
+  // attributes are the current direction, not the reference for swapping.
+  var x1=el.getAttribute('data-x1'),y1=el.getAttribute('data-y1');
+  var x2=el.getAttribute('data-x2'),y2=el.getAttribute('data-y2');
+  if(rev){
+    el.setAttribute('x1',x2);el.setAttribute('y1',y2);
+    el.setAttribute('x2',x1);el.setAttribute('y2',y1);
+  }else{
+    el.setAttribute('x1',x1);el.setAttribute('y1',y1);
+    el.setAttribute('x2',x2);el.setAttribute('y2',y2);
+  }
+  el.setAttribute('stroke',active?'#ca0c0f':'#9aa5b1');
+  el.setAttribute('marker-end','url(#'+(active?'mOn':'mOff')+')');
+}
+function rpFlowApply(j){
+  if(!j||!j.e||!j.pills||!j.caps){return;}
+  var have=!!j.have;
+  rpFlowEl('vPv').textContent=have?rpFlowFmt(j.pv):'--';
+  rpFlowEl('vHouse').textContent=(have&&j.caps.h)?rpFlowFmt(j.house):'--';
+  rpFlowEl('vGrid').textContent=(have&&j.caps.g)?rpFlowFmt(j.grid):'--';
+  rpFlowEl('vBat').textContent=(have&&j.caps.b)?rpFlowFmt(j.bat):'--';
+  rpFlowEl('vSoc').textContent=(have&&j.caps.b)?Math.round(j.soc)+' %':'';
+  rpFlowEl('nHouse').style.display=j.caps.h?'':'none';
+  rpFlowEl('nGrid').style.display=j.caps.g?'':'none';
+  rpFlowEl('nBat').style.display=j.caps.b?'':'none';
+  rpFlowEl('isl').style.display=(j.island&&j.caps.g)?'':'none';
+  var show=[
+    !!j.caps.h,
+    !!j.caps.g,
+    !!j.caps.b,
+    !!(j.caps.h&&j.caps.b),
+    !!(j.caps.g&&j.caps.b),
+    !!(j.caps.h&&j.caps.g)
+  ];
+  for(var i=0;i<6;i++){
+    rpFlowLine(i,!!j.e[i][0],!!j.e[i][1],show[i]);
+  }
+  for(var p=0;p<3;p++){
+    var el=rpFlowEl('pill'+p);
+    if(el){
+      el.textContent=j.pills[p].w;
+      el.className='pill p'+j.pills[p].s;
+    }
+  }
+}
+var rpFlowTick=0;
+function rpFlowLoad(){
+  // The counter keeps the answer out of a cache: this runs every 10 s (the
+  // device poll interval) for as long as the page is open.
+  fetch('/api/fluss.json?k='+(rpFlowTick++)).then(function(r){
+    return r.json();
+  }).then(rpFlowApply).catch(function(){});
+}
+rpFlowLoad();
+setInterval(rpFlowLoad,10000);
+)";
+
 } // namespace web
 
 #endif // RCT_WEB_PAGES_H
