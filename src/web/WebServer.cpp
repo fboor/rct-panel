@@ -1711,6 +1711,11 @@ void renderList(const char *title, const char *nav, const char *dir, bool csv,
   // a full buffer on every page that has files at all.
   const bool listingTruncated =
       s_listingLen > 0 && s_listing[s_listingLen - 1] != '\n';
+  // The section heading the other pages carry (and that the capture form
+  // below already had): the page word as <h2> over its list.
+  b += F("<h2>");
+  b += title;
+  b += F("</h2>");
   if (s_listingLen == 0) {
     snprintf(note, sizeof(note), tr(T_NOTE_EMPTY), dir);
     b += F("<div class=\"note\">");
