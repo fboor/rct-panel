@@ -332,9 +332,11 @@ void addNav(String &page, const char *current) {
       break;
     }
   }
-  page += F("\"><summary>&#9776; ");
+  // The glyph alone is the visible label now, bigger than the link text was;
+  // the word stays as the accessible name, in the page's language.
+  page += F("\"><summary aria-label=\"");
   page += tr(T_NAV_MENU);
-  page += F("</summary><div class=\"drop\">");
+  page += F("\">&#9776;</summary><div class=\"drop\">");
   for (int i = kStrip; i < (int)(sizeof(items) / sizeof(items[0])); i++) {
     link(i);
   }

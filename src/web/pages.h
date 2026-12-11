@@ -58,7 +58,7 @@ nav a.on{color:#1d2530;border-bottom-color:#2f6fb5;font-weight:600}
    logs, settings, update). A details element, so it opens and closes with
    no script at all - these pages ship none on most of them. */
 nav details.more{position:relative;flex:0 0 auto}
-nav details.more summary{list-style:none;cursor:pointer;padding:9px 16px;color:#2f6fb5;font-size:15px;border-bottom:3px solid transparent;user-select:none;-webkit-user-select:none}
+nav details.more summary{list-style:none;cursor:pointer;padding:9px 16px;color:#2f6fb5;font-size:21px;line-height:1;border-bottom:3px solid transparent;user-select:none;-webkit-user-select:none}
 nav details.more summary::-webkit-details-marker{display:none}
 nav details.more summary:focus-visible{outline:2px solid #2f6fb5;outline-offset:-2px}
 nav details.more.on summary{color:#1d2530;font-weight:600;border-bottom-color:#2f6fb5}
@@ -69,7 +69,7 @@ nav details.more .drop a.on{background:#eef4fb}
 /* Four entries and the burger no longer fit a narrow phone in the longer of
    the two languages. Tighter padding; the strip still scrolls sideways if a
    build spells them even longer, the burger itself never does. */
-@media(max-width:600px){nav a,nav details.more summary{padding:9px 11px;font-size:14px}}
+@media(max-width:600px){nav a{padding:9px 11px;font-size:14px}nav details.more summary{padding:9px 14px}}
 main{padding:16px}
 h2{font-size:16px;margin:22px 0 8px}
 h2:first-child{margin-top:0}
