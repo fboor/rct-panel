@@ -538,7 +538,7 @@ Haus–Netz, und der Netz-Turm ist rot durchgestrichen.
 ### Energie
 
 Auf `/fluss` stehen oben dieselben vier Kacheln wie auf der Start-Seite,
-darunter fünf Balken — PV-Erzeugung, Eigenverbrauch,
+darunter unter der Überschrift *Übersicht* fünf Balken — PV-Erzeugung, Eigenverbrauch,
 Netzeinspeisung, Netzbezug, Verbrauch — mit dem Zahlenwert darüber. Darüber
 wählen Sie den Zeitraum: **Tag, Monat, Jahr, Gesamt**. Wortlaut, Farben und
 Reihenfolge sind dieselben wie auf der Panel-Seite *Energie*; rechts oben

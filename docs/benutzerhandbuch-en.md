@@ -531,7 +531,7 @@ and the grid tower is crossed out in red.
 ### Energy
 
 On `/fluss` stand the same four cards as on the start page at the top,
-below them five bars — PV generation, self-consumption,
+below them under the *Overview* heading five bars — PV generation, self-consumption,
 grid feed-in, grid draw, consumption — with the numerical value above. Above
 that, you select the period: **Day, Month, Year, Total**. Wording, colors and
 order are the same as on the panel page *Energy*; at the top right

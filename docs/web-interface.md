@@ -234,7 +234,8 @@ driven by the `island` field of `/api/fluss.json`.
 ### The energy page
 
 `/fluss` carries the overview's four current-value cards at the top,
-identical to the overview's, and below them five bars (generation, own
+identical to the overview's, and below them, under an *Overview* heading,
+five bars (generation, own
 consumption, feed-in, grid draw, consumption) with the value as text above
 them and a period switch **Tag | Monat | Jahr | Gesamt** above that —
 wording, colours and order as on the panel page *Energie*. The bars used
