@@ -1211,9 +1211,9 @@ if(document.readyState==='loading'){
 }
 )";
 
-// The flow page's drawing (/fluss, panel page 1 as a web page). Separate from
+// The flow diagram's drawing (panel page 1 on the overview). Separate from
 // kScript on purpose: about 30 kB of chart code must not ride along on a page
-// that has no chart, and this page has no chart to pay for. The panel sends
+// that has no chart, and that page has no chart to pay for. The panel sends
 // numbers, booleans and pill words (/api/fluss.json); this block only colours
 // lines, points arrows and formats values. Which line carries something is
 // the panel's decision (flowState in FlowLayout.h) - nothing here re-decides
@@ -1308,7 +1308,7 @@ setInterval(rpFlowLoad,10000);
 )";
 
 // The refresh of the page at /info (the panel's device and battery pages as
-// a web page). Same shape as the flow page's script and for the same reason a
+// a web page). Same shape as the flow diagram's script and for the same reason a
 // block of its own: the panel sends the finished value texts
 // (/api/info.json, in the order the spans stand in the page), this block
 // only writes them into the cells. No label, threshold or wording lives

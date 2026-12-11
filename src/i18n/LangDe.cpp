@@ -17,7 +17,7 @@
 const char *const kLang[T_COUNT] = {
     // --- web: navigation and page titles -----------------------------------
     "Start",                            // T_NAV_HOME
-    "Energiefluss",                     // T_NAV_FLOW
+    "Energie",                          // T_NAV_FLOW
     "Verlauf",                          // T_NAV_VERLAUF
     "Info",                             // T_NAV_INFO
     "Ereignisse",                       // T_NAV_EVENTS
@@ -28,7 +28,7 @@ const char *const kLang[T_COUNT] = {
     "Einstellungen",                    // T_NAV_SETTINGS
     "Menü",                             // T_NAV_MENU
     "RCT Power Panel",                  // T_PAGE_ROOT
-    "Energiefluss",                     // T_PAGE_FLOW
+    "Energie",                          // T_PAGE_FLOW
     "Verlauf",                          // T_PAGE_VERLAUF
     "Info",                             // T_PAGE_INFO
     "Ereignisse",                       // T_PAGE_EVENTS

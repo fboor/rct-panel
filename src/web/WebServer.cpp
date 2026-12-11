@@ -4,13 +4,14 @@
 // Four pages and two JSON endpoints, served by one WebServer on port 80 that is
 // pumped from loop():
 //
-//   /                      overview
+//   /                      overview: the cards, then the flow diagram live
 //   /api/energie.json      the energy figures of one period, as numbers
 //   /api/fluss.json        the flow diagram's numbers (panel page 1), as numbers
-//   /fluss                 panel page 1 (the flow diagram) as a web page, live
+//   /fluss                 the Energy page: the panel's energy bars by period
 //   /api/verlauf.json      the 24 h ring, as numbers
-//   /info                  the panel's Info and Akku pages, as a table
-//   /api/info.json         its 19 value texts, in page order
+//   /info                  the panel's Info and Akku pages plus the device
+//                          table, as tables
+//   /api/info.json         its 30 value texts, in page order
 //   /api/px.json           what our own code put on the bus (see handleApiPixel)
 //   /api/lcd.json          the panel's sync idle levels, changeable at runtime
 //   /.well-known/security.txt  security contact, RFC 9116
@@ -388,7 +389,7 @@ void addBarAttrs(String &b) {
 // withScript sends the chart logic and the chart script with the page. Only the
 // pages that have a chart pay for them: together about 30 kB, and a page without
 // a chart would only run them to find nothing to draw. withFlowScript sends the
-// flow page's own small script instead (web::kFlowScript, /fluss only), and
+// flow diagram's own small script instead (web::kFlowScript, / only), and
 // withInfoScript the info page's (web::kInfoScript, /info only), in the same
 // %K slot.
 //
@@ -436,14 +437,52 @@ void sendNavPage(const char *title, const char *current, const String &body,
   s_server.send(200, "text/html; charset=utf-8", page);
 }
 
+// The energy bars of one period: the period buttons and the container the
+// chart script fills from /api/energie.json (five bars plus the two
+// percentages, in the wording and colours of the panel's own energy page).
+// Fetched on load and on a period switch, not polled: the figures are
+// counters, so a loaded page is at worst minutes old and the reload is one
+// tap. The section stands on /fluss (the Energy page); it used to stand on
+// the overview, where the flow diagram stands now.
+static void buildEnergyBars(String &b) {
+  // The four periods, same words as the panel (kPeriodId there). The value of
+  // data-p is what the endpoint takes; the word is only for the reader.
+  static const char *kZeitraum[4] = {"tag", "monat", "jahr", "gesamt"};
+  static const LangId kZeitId[4] = {T_D_PER_DAY, T_D_PER_MONTH,
+                                    T_D_PER_YEAR, T_D_PER_TOTAL};
+  b += F("<div class=\"seg\" id=\"per\">");
+  for (int i = 0; i < 4; i++) {
+    b += F("<button");
+    if (i == 0) {
+      b += F(" class=\"on\"");
+    }
+    b += F(" data-p=\"");
+    b += kZeitraum[i];
+    b += F("\">");
+    b += tr(kZeitId[i]);
+    b += F("</button>");
+  }
+  b += F("</div>");
+  // Everything the script needs comes with the container, in the same order as
+  // the five bars on the panel and the keys of the JSON answer.
+  b += F("<div id=\"energie\" data-period=\"tag\"");
+  addBarAttrs(b);
+  b += F("></div>");
+}
+
+// Defined further down with /fluss's old page body: the flow diagram markup.
+static void buildFlowDiagram(String &b);
+
 // ---------------------------------------------------------------------------
 // /  Overview
 // ---------------------------------------------------------------------------
 //
 // Read-outs only. The switched output and the maintenance buttons used to be
 // here; they are on the settings page now, because they are forms and this page
-// is what somebody reads values from. What stayed is the device table, the four
-// cards, the energy bars and the history - everything the panel itself shows.
+// is what somebody reads values from. What stayed is everything the panel
+// itself shows at a glance: the four cards and panel page 1's flow diagram
+// under them. The device table lives at the end of /info now, the energy
+// bars on /fluss.
 
 void handleRoot() {
   const DeviceState &s = deviceState();
@@ -492,109 +531,13 @@ void handleRoot() {
   }
   b += F("</div>");
 
-  // The energy bars of the selected period. The page ships with the cards and
-  // the tables already filled; this one part asks the panel afterwards
-  // (/api/energie.json) and the browser draws it - five bars plus the two
-  // percentages, in the wording and the colours of the panel's own energy page.
-  //
-  // It is fetched once, not polled: the page below holds the form for the
-  // output threshold, and a value that reloads itself would wipe what someone
-  // is typing into it. The figures are counters, so a page that was loaded ten
-  // minutes ago is ten minutes old at worst - and the reload is one tap.
-  b += F("<h2>");
-  b += tr(T_D_HEAD_ENERGY);
-  b += F("</h2>");
-  // The four periods, same words as the panel (kPeriodId there). The value of
-  // data-p is what the endpoint takes; the word is only for the reader.
-  {
-    static const char *kZeitraum[4] = {"tag", "monat", "jahr", "gesamt"};
-    static const LangId kZeitId[4] = {T_D_PER_DAY, T_D_PER_MONTH,
-                                      T_D_PER_YEAR, T_D_PER_TOTAL};
-    b += F("<div class=\"seg\" id=\"per\">");
-    for (int i = 0; i < 4; i++) {
-      b += F("<button");
-      if (i == 0) {
-        b += F(" class=\"on\"");
-      }
-      b += F(" data-p=\"");
-      b += kZeitraum[i];
-      b += F("\">");
-      b += tr(kZeitId[i]);
-      b += F("</button>");
-    }
-    b += F("</div>");
-  }
-  // Everything the script needs comes with the container, in the same order as
-  // the five bars on the panel and the keys of the JSON answer.
-  b += F("<div id=\"energie\" data-period=\"tag\"");
-  addBarAttrs(b);
-  b += F("></div>");
+  // Panel page 1 under the cards: the flow diagram, live from
+  // /api/fluss.json every 10 s (the flow script). It stands where the
+  // energy bars used to; those are on /fluss now, the device table at the
+  // end of /info.
+  buildFlowDiagram(b);
 
-  b += F("<h2>");
-  b += tr(T_H_DEVICE);
-  b += F("</h2><table>");
-  auto row = [&b, &v](LangId k, const char *value) {
-    b += F("<tr><td class=\"k\">");
-    b += tr(k);
-    b += F("</td><td class=\"v\">");
-    b += value;
-    b += F("</td></tr>");
-  };
-  char escName[48];
-  // The same decision the panel's badge makes (DataStatus.h), so the page and
-  // the panel never disagree about whether the numbers on it are current. The
-  // page cannot show "connecting" or "never answered" separately - it only
-  // exists when the link is up - but it can say that the values are old.
-  const DataStatus ds =
-      dataStatus(networkConnecting(), s.haveData, s.connected,
-                 dataAgeMs(millis(), s.lastUpdateMs), s.asleep);
-  const char *inverterText = tr(T_ROW_INVERTER_NO);
-  if (ds == DataStatus::Waiting) {
-    inverterText = tr(T_ROW_INVERTER_WAIT);
-  } else if (ds == DataStatus::Live) {
-    inverterText = tr(T_ROW_INVERTER_OK);
-  } else if (ds == DataStatus::Asleep) {
-    inverterText = tr(T_ROW_INVERTER_ASLEEP);
-  }
-  row(T_ROW_INVERTER, inverterText);
-  // What the device calls itself, second row: whether the panel is talking to
-  // the inverter at all is the first question, which one it is the second -
-  // and on a bench with a simulator in the mix the name is what tells them
-  // apart. The device page of the panel shows the same value.
-  escape(s.deviceName, escName, sizeof(escName));
-  row(T_ROW_INVERTER_NAME, escName[0] ? escName : "--");
-  escape(s.firmwareVersion, escName, sizeof(escName));
-  row(T_ROW_CONTROLLER, escName[0] ? escName : "--");
-  row(T_ROW_FW_PANEL, panelVersionStr());
-  row(T_ROW_FW_SLOT, laufenderSlot());
-  snprintf(v, sizeof(v), "%lu s", (unsigned long)(millis() / 1000));
-  row(T_ROW_UPTIME, v);
-  snprintf(v, sizeof(v), "%u kB", (unsigned)(ESP.getFreeHeap() / 1024));
-  row(T_ROW_FREEMEM, v);
-  row(T_ROW_SDCARD, sdStatusText());
-
-  const uint32_t hz = sdSpiHz();
-  if (hz == 0) {
-    row(T_ROW_SDCLK, tr(T_ROW_SDCLK_NONE));
-  } else if (hz >= 1000000u) {
-    snprintf(v, sizeof(v), "%u MHz", (unsigned)(hz / 1000000u));
-    row(T_ROW_SDCLK, v);
-  } else {
-    snprintf(v, sizeof(v), "%u kHz", (unsigned)(hz / 1000u));
-    row(T_ROW_SDCLK, v);
-  }
-
-  // The one thing the user needs and the panel display itself does not show:
-  // how to reach this page.
-  char ip[20] = "--";
-  if (WiFi.status() == WL_CONNECTED) {
-    strlcpy(ip, WiFi.localIP().toString().c_str(), sizeof(ip));
-  }
-  row(T_ROW_ADDR, ip);
-  row(T_ROW_ADDR_NAME, s_mdnsStarted ? "rct-panel.local" : "-");
-  b += F("</table>");
-
-  sendNavPage(tr(T_PAGE_ROOT), "/", b, nullptr, true);
+  sendNavPage(tr(T_PAGE_ROOT), "/", b, nullptr, false, true);
 }
 
 // ---------------------------------------------------------------------------
@@ -1015,14 +958,19 @@ static void handleApiFlow() {
   s_server.send(200, "application/json; charset=utf-8", j);
 }
 
-// --- /info: the panel's Info and Akku pages as one web page ------------------
+// --- /info: the panel's Info and Akku pages plus the device table -----------
 //
-// The 19 value texts of the two panel pages, formatted here the way the
+// The 30 value texts of the three tables, formatted here the way the
 // panel formats them (same branches: connection and identity always, the
 // measured figures only once data has arrived, the "--" it starts from
 // before that). One formatter for the page and for /api/info.json, so the
 // two cannot show different texts - and the panel keeps its own copy in
-// refreshCb, which is where the thresholds above already live twice.
+// refreshCb, which is where the thresholds above already live twice. The
+// third table's rows used to stand on the overview; formatted here they
+// refresh with the rest instead of freezing at page load.
+
+// 12 Info rows, 7 Akku rows, 11 device rows.
+static const int kInfoCount = 30;
 
 // kW with the panel Info page's thresholds: three decimals where the value
 // is small, none where it runs away. "--" for a phase that is not finite.
@@ -1041,15 +989,17 @@ static void fmtKwInfo(char *buf, size_t n, float kw) {
   }
 }
 
-// The 19 values in page order: the 12 Info rows, then the 7 Akku rows. The
-// label arrays in handleInfo() stand in the same order - the JSON answer
-// and the page's spans are written from this one list.
+// The 30 values in page order: the 12 Info rows, then the 7 Akku rows,
+// then the 11 device rows. The label arrays in handleInfo() stand in the
+// same order - the JSON answer and the page's spans are written from this
+// one list.
 static void formatInfoValues(const DeviceState &s, char vals[][80]) {
-  static const char *const kInit[19] = {
+  static const char *const kInit[kInfoCount] = {
       "--", "--", "--", "--", "--", "-- s", "-- s", "-- kW", "-- kW",
       "-- °C", "-- °C", "-- Hz",
-      "-- %", "--", "-- °C", "--", "--", "-- %", "--"};
-  for (int i = 0; i < 19; i++) {
+      "-- %", "--", "-- °C", "--", "--", "-- %", "--",
+      "--", "--", "--", "--", "--", "-- s", "-- kB", "--", "--", "--", "-"};
+  for (int i = 0; i < kInfoCount; i++) {
     snprintf(vals[i], 80, "%s", kInit[i]);
   }
 
@@ -1075,6 +1025,52 @@ static void formatInfoValues(const DeviceState &s, char vals[][80]) {
     fmtKwInfo(b, sizeof(b), s.genW[1] / 1000.0f);
     fmtKwInfo(c, sizeof(c), s.extW / 1000.0f);
     snprintf(vals[8], 80, "A %s  B %s  S0 %s", a, b, c);
+  }
+
+  // The device table (11 rows, formerly the overview's last section).
+  // Like the identity rows above, these run before the first measurement:
+  // the status text is the same DataStatus decision the panel's badge
+  // makes, so the page and the panel never disagree about whether the
+  // numbers are current. The name and firmware texts go out raw here -
+  // the page HTML-escapes them and the JSON answer quotes them, each at
+  // its own exit.
+  {
+    const DataStatus ds =
+        dataStatus(networkConnecting(), s.haveData, s.connected,
+                   dataAgeMs(millis(), s.lastUpdateMs), s.asleep);
+    const char *inverterText = tr(T_ROW_INVERTER_NO);
+    if (ds == DataStatus::Waiting) {
+      inverterText = tr(T_ROW_INVERTER_WAIT);
+    } else if (ds == DataStatus::Live) {
+      inverterText = tr(T_ROW_INVERTER_OK);
+    } else if (ds == DataStatus::Asleep) {
+      inverterText = tr(T_ROW_INVERTER_ASLEEP);
+    }
+    snprintf(vals[19], 80, "%s", inverterText);
+    snprintf(vals[20], 80, "%s", s.deviceName[0] ? s.deviceName : "--");
+    snprintf(vals[21], 80, "%s",
+             s.firmwareVersion[0] ? s.firmwareVersion : "--");
+    snprintf(vals[22], 80, "%s", panelVersionStr());
+    snprintf(vals[23], 80, "%s", laufenderSlot());
+    snprintf(vals[24], 80, "%lu s", (unsigned long)(millis() / 1000));
+    snprintf(vals[25], 80, "%u kB", (unsigned)(ESP.getFreeHeap() / 1024));
+    snprintf(vals[26], 80, "%s", sdStatusText());
+    const uint32_t hz = sdSpiHz();
+    if (hz == 0) {
+      snprintf(vals[27], 80, "%s", tr(T_ROW_SDCLK_NONE));
+    } else if (hz >= 1000000u) {
+      snprintf(vals[27], 80, "%u MHz", (unsigned)(hz / 1000000u));
+    } else {
+      snprintf(vals[27], 80, "%u kHz", (unsigned)(hz / 1000u));
+    }
+    // The one thing the user needs and the panel display itself does not
+    // show: how to reach this page.
+    if (WiFi.status() == WL_CONNECTED) {
+      snprintf(vals[28], 80, "%s", WiFi.localIP().toString().c_str());
+    } else {
+      snprintf(vals[28], 80, "--");
+    }
+    snprintf(vals[29], 80, "%s", s_mdnsStarted ? "rct-panel.local" : "-");
   }
 
   if (!s.haveData) {
@@ -1154,18 +1150,18 @@ static void jsonAddString(String &j, const char *s) {
   j += '"';
 }
 
-// GET /api/info.json - the 19 value texts of /info, in page order. Finished
+// GET /api/info.json - the 30 value texts of /info, in page order. Finished
 // texts, not numbers: formatting them is the panel's job (the same code
 // writes the page), so the browser only puts them into the cells.
 static void handleApiInfo() {
   const DeviceState &s = deviceState();
-  static char vals[19][80]; // one request at a time: the server is pumped
-                             // from loop(), never re-entered
+  static char vals[kInfoCount][80]; // one request at a time: the server is
+                                    // pumped from loop(), never re-entered
   formatInfoValues(s, vals);
   String j;
-  j.reserve(1400);
+  j.reserve(1800);
   j += F("{\"v\":[");
-  for (int i = 0; i < 19; i++) {
+  for (int i = 0; i < kInfoCount; i++) {
     if (i) {
       j += ',';
     }
@@ -1176,13 +1172,14 @@ static void handleApiInfo() {
   s_server.send(200, "application/json; charset=utf-8", j);
 }
 
-// GET /info - the panel's Info page and Akku page as two tables.
+// GET /info - the panel's Info page and Akku page as two tables, then the
+// device table that used to end the overview.
 //
 // The page ships with the current texts filled in (correct before any
 // script runs); the small info script then refreshes the values every
-// 10 s from /api/info.json - the device poll interval, as on /fluss.
-// Labels and headings are the panel's own texts, so this page cannot drift
-// into a second wording for the same row.
+// 10 s from /api/info.json - the device poll interval, as the flow
+// diagram on / does. Labels and headings are the panel's own texts, so
+// this page cannot drift into a second wording for the same row.
 void handleInfo() {
   static const LangId kInfoId[12] = {
       T_D_IF_NAME, T_D_IF_SOFTWARE, T_D_IF_HOST,  T_D_IF_PORT,
@@ -1191,8 +1188,12 @@ void handleInfo() {
   static const LangId kAkkuId[7] = {T_D_BA_SOC,    T_D_BA_POWER, T_D_BA_TEMP,
                                     T_D_BA_CALIB,  T_D_BA_CYCLES, T_D_BA_SOH,
                                     T_D_BA_STATUS};
+  static const LangId kDeviceId[11] = {
+      T_ROW_INVERTER, T_ROW_INVERTER_NAME, T_ROW_CONTROLLER, T_ROW_FW_PANEL,
+      T_ROW_FW_SLOT,  T_ROW_UPTIME,        T_ROW_FREEMEM,    T_ROW_SDCARD,
+      T_ROW_SDCLK,    T_ROW_ADDR,          T_ROW_ADDR_NAME};
   const DeviceState &s = deviceState();
-  static char vals[19][80]; // see handleApiInfo
+  static char vals[kInfoCount][80]; // see handleApiInfo
   formatInfoValues(s, vals);
 
   String b;
@@ -1214,11 +1215,12 @@ void handleInfo() {
   };
   section(T_D_HEAD_INFO, kInfoId, 0, 12);
   section(T_D_HEAD_BATTERY, kAkkuId, 12, 7);
+  section(T_H_DEVICE, kDeviceId, 19, 11);
 
   sendNavPage(tr(T_PAGE_INFO), "/info", b, nullptr, false, false, true);
 }
 
-// GET /fluss - panel page 1 (the flow diagram) as a web page.
+// The flow diagram (panel page 1) as markup for the overview page.
 //
 // The page ships with this moment's values filled in - node numbers in the
 // panel's own format (fmtPower), lines already coloured and pointed the way
@@ -1246,7 +1248,7 @@ void handleInfo() {
 // out hidden and stay hidden: the same caps answer governs both. The node
 // labels are icons, drawn as SVG paths - the panel's glyphs live in its
 // own icon font, which a browser does not have.
-void handleFlow() {
+static void buildFlowDiagram(String &b) {
   const DeviceState &s = deviceState();
   const FlowState st = flowState(s, false);
   int edges[6][2];
@@ -1262,7 +1264,6 @@ void handleFlow() {
   const bool eshow[6] = {showH, showG, showB, showH && showB,
                         showG && showB, showH && showG};
 
-  String b;
   b.reserve(3400);
   b += F("<style>"
          ".fl{width:100%;height:auto;display:block}"
@@ -1500,7 +1501,19 @@ void handleFlow() {
   }
   b += F("</div>");
 
-  sendNavPage(tr(T_PAGE_FLOW), "/fluss", b, nullptr, false, true);
+}
+
+// GET /fluss - the Energy page: the panel's energy bars by period (the
+// section that used to stand on the overview). The page title says
+// "Energy", so the section carries no heading of its own. The chart script
+// (kScript) draws the bars from /api/energie.json, as it did on the
+// overview; the flow diagram that shared this route's name has moved to
+// the overview, where its script went with it.
+void handleFlow() {
+  String b;
+  b.reserve(900);
+  buildEnergyBars(b);
+  sendNavPage(tr(T_PAGE_FLOW), "/fluss", b, nullptr, true);
 }
 
 // GET /verlauf - the 24 h line chart and the history browser.
