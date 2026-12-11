@@ -2320,11 +2320,18 @@ static bool fetchLatestVersion(bool force) {
   const String body = http.getString();
   http.end();
   // "release": "v1.3" - the one field pack_web_install.sh keeps current.
+  // The value's opening quote is the first quote *after* the colon - from
+  // the key's own quote onwards strchr would find that one again and the
+  // "version" would come out as the word release (measured on the panel).
   const char *p = strstr(body.c_str(), "\"release\":");
   if (p == nullptr) {
     return false;
   }
-  p = strchr(p, '"');
+  p = strchr(p, ':');
+  if (p == nullptr) {
+    return false;
+  }
+  p = strchr(p + 1, '"');
   if (p == nullptr) {
     return false;
   }
