@@ -494,8 +494,8 @@ use the IP address).
 
 | Address | Content |
 |---|---|
-| `/` | Overview: one card per meter of the device (grid, PV, battery, card), energy bars, device information |
-| `/fluss` | Energy flow: flow diagram as on panel page 1, refreshed every ten seconds |
+| `/` | Overview: one card per meter of the device (grid, PV, battery, card), below them the flow diagram as on panel page 1, refreshed every ten seconds |
+| `/fluss` | Energy: the five energy bars with period choice Day, Month, Year, Total |
 | `/settings` | Settings: device type, address, port, switching output, theme, maintenance — *Save* restarts the panel |
 | `/history` | History: line diagram over 24 hours, day, week, month |
 | `/info` | Info: device data and battery values as on the panel pages *Info* and *Battery*, refreshed every ten seconds |
@@ -510,11 +510,27 @@ which you view it.
 ### Energy on the Overview
 
 The cards at the top follow the device: a device without a house meter,
-battery or grid meter only shows the cards for which there are values. The
-five bars below are always there regardless: they are counter readings, not
-measurements.
+battery or grid meter only shows the cards for which there are values. Below
+them stands the flow diagram as on the first panel page — see *Energy flow*
+below.
 
-Below the cards are five bars — PV generation, self-consumption,
+### Energy flow
+
+On the start page, below the cards, is the same flow diagram as on the first panel page: PV, Load,
+Grid and Battery as nodes, with the three status pills Production, Consumption
+and Battery below. The battery node also shows the state of charge. A red line
+is carrying power at the moment; the arrow shows the direction of flow, while a
+grey line carries no appreciable power.
+
+The diagram loads the values when the page opens and then every ten seconds — without
+visibly rebuilding the page. Nodes the device does not have (for example a
+battery or a house meter) are missing together with their lines. In island
+mode a warning triangle stands on the house-grid connector as on the panel,
+and the grid tower is crossed out in red.
+
+### Energy
+
+On `/fluss` are five bars — PV generation, self-consumption,
 grid feed-in, grid draw, consumption — with the numerical value above. Above
 that, you select the period: **Day, Month, Year, Total**. Wording, colors and
 order are the same as on the panel page *Energy*; at the top right
@@ -525,7 +541,7 @@ update automatically — the values are counters, not a live measurement.
 Refreshing the browser is enough to update.
 
 > **Important:** Bars and history both calculate from counters, just from
-> different ones: the overview from the counters that the **device** itself
+> different ones: the Energy page from the counters that the **device** itself
 > reports (day, month, year, lifetime), the history from the difference of
 > the counters in the recording. Within a day, both show the same number. They
 > differ when the recording has no row at the edge of the period
@@ -533,27 +549,15 @@ Refreshing the browser is enough to update.
 > was not yet running there. If this catches your eye, it is due to the file on the card,
 > not the display.
 
-### Energy flow
-
-On `/fluss` is the same flow diagram as on the first panel page: PV, Load,
-Grid and Battery as nodes, with the three status pills Production, Consumption
-and Battery below. The battery node also shows the state of charge. A red line
-is carrying power at the moment; the arrow shows the direction of flow, while a
-grey line carries no appreciable power.
-
-The page loads the values when it opens and then every ten seconds — without
-visibly rebuilding the page. Nodes the device does not have (for example a
-battery or a house meter) are missing together with their lines. In island
-mode a warning triangle stands on the house-grid connector as on the panel,
-and the grid tower is crossed out in red.
-
 ### Info and battery
 
 `/info` shows the contents of the two panel pages *Info* and *Battery* as
 two tables: above it device, software, device host and port, link, grid
 and PV power per phase or input, temperatures and grid frequency; below
 it state of charge, battery power, current and voltage, temperature, next
-calibration, cycles, health and battery status. The values refresh every
+calibration, cycles, health and battery status. At the end stands the
+*Device* table — inverter status, name, firmware versions, running slot,
+uptime, free memory, SD card and its clock, the panel's address. The values refresh every
 ten seconds without visibly rebuilding the page. What the device has not
 reported yet stands as a dash — as on the panel.
 

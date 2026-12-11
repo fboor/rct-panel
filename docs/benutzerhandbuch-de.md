@@ -502,8 +502,8 @@ nehmen Sie die IP-Adresse).
 
 | Adresse | Inhalt |
 |---|---|
-| `/` | Übersicht: eine Karte je Zähler des Geräts (Netz, PV, Akku, Karte), Energiebalken, Geräteangaben |
-| `/fluss` | Energiefluss: Stromlauf wie auf Panel-Seite 1, aktualisiert sich alle zehn Sekunden |
+| `/` | Übersicht: eine Karte je Zähler des Geräts (Netz, PV, Akku, Karte), darunter der Stromlauf wie auf Panel-Seite 1, aktualisiert sich alle zehn Sekunden |
+| `/fluss` | Energie: die fünf Energiebalken mit Zeitraumwahl Tag, Monat, Jahr, Gesamt |
 | `/einstellungen` | Einstellungen: Gerätetyp, Adresse, Port, Schaltausgang, Theme, Wartung — *Speichern* startet das Panel neu |
 | `/verlauf` | Verlauf: Liniendiagramm über 24 Stunden, Tag, Woche, Monat |
 | `/info` | Info: Gerätedaten und Akkuwerte wie auf den Panel-Seiten *Info* und *Akku*, aktualisiert sich alle zehn Sekunden |
@@ -518,10 +518,26 @@ Sie es ansehen.
 ### Energie auf der Übersicht
 
 Die Karten oben folgen dem Gerät: ein Gerät ohne Hauszähler, Akku oder Netzzähler
-zeigt nur die Karten, für die es Werte gibt. Die fünf Balken darunter stehen
-unabhängig davon immer da: sie sind Zählerstände, keine Messungen.
+zeigt nur die Karten, für die es Werte gibt. Darunter steht der Stromlauf wie
+auf der ersten Panel-Seite — siehe *Energiefluss* unten.
 
-Unter den Karten stehen fünf Balken — PV-Erzeugung, Eigenverbrauch,
+### Energiefluss
+
+Auf der Startseite steht unter den Karten derselbe Stromlauf wie auf der ersten Panel-Seite: PV,
+Verbrauch, Netz und Akku als Knoten, darunter die drei Zustandsanzeigen
+Erzeugung, Verbrauch und Batterie. Der Akku-Knoten zeigt zusätzlich den
+Ladezustand. Eine rote Linie trägt gerade Strom; der Pfeil zeigt die
+Fließrichtung, eine graue Linie trägt keinen nennenswerten Strom.
+
+Die Anzeige lädt die Werte beim Öffnen und danach alle zehn Sekunden neu — ohne
+dass sich die Seite sichtbar neu aufbaut. Knoten, die das Gerät nicht hat
+(etwa ein Akku oder ein Hauszähler), fehlen samt ihren Linien. Im
+Inselbetrieb erscheint wie auf dem Panel ein Warnzeichen an der Verbindung
+Haus–Netz, und der Netz-Turm ist rot durchgestrichen.
+
+### Energie
+
+Auf `/fluss` stehen fünf Balken — PV-Erzeugung, Eigenverbrauch,
 Netzeinspeisung, Netzbezug, Verbrauch — mit dem Zahlenwert darüber. Darüber
 wählen Sie den Zeitraum: **Tag, Monat, Jahr, Gesamt**. Wortlaut, Farben und
 Reihenfolge sind dieselben wie auf der Panel-Seite *Energie*; rechts oben
@@ -532,27 +548,13 @@ Diese Balken werden einmal geladen, wenn Sie die Seite öffnen, und laufen
 Zum Aktualisieren genügt ein Neuladen des Browsers.
 
 > **Wichtig:** Balken und Verlauf rechnen beide aus Zählern, nur aus
-> verschiedenen: die Übersicht aus den Zählern, die das **Gerät** selbst meldet
-> (Tag, Monat, Jahr, Lebensdauer), der Verlauf aus der Differenz der Zähler in
-> der Aufzeichnung. Innerhalb eines Tages nennen beide dieselbe Zahl. Sie
-> unterscheiden sich, wenn die Aufzeichnung am Rand des Zeitraums keine Zeile
-> hat — die Differenz beginnt dann mit der ersten Probe — oder wenn sie dort
-> noch nicht lief. Weicht Ihnen das auf, liegt es an der Datei auf der Karte,
-> nicht an der Anzeige.
-
-### Energiefluss
-
-Auf `/fluss` steht derselbe Stromlauf wie auf der ersten Panel-Seite: PV,
-Verbrauch, Netz und Akku als Knoten, darunter die drei Zustandsanzeigen
-Erzeugung, Verbrauch und Batterie. Der Akku-Knoten zeigt zusätzlich den
-Ladezustand. Eine rote Linie trägt gerade Strom; der Pfeil zeigt die
-Fließrichtung, eine graue Linie trägt keinen nennenswerten Strom.
-
-Die Seite lädt die Werte beim Öffnen und danach alle zehn Sekunden neu — ohne
-dass sich die Seite sichtbar neu aufbaut. Knoten, die das Gerät nicht hat
-(etwa ein Akku oder ein Hauszähler), fehlen samt ihren Linien. Im
-Inselbetrieb erscheint wie auf dem Panel ein Warnzeichen an der Verbindung
-Haus–Netz, und der Netz-Turm ist rot durchgestrichen.
+> verschiedenen: die Energie-Seite aus den Zählern, die das **Gerät** selbst
+> meldet (Tag, Monat, Jahr, Lebensdauer), der Verlauf aus der Differenz der
+> Zähler in der Aufzeichnung. Innerhalb eines Tages nennen beide dieselbe
+> Zahl. Sie unterscheiden sich, wenn die Aufzeichnung am Rand des Zeitraums
+> keine Zeile hat — die Differenz beginnt dann mit der ersten Probe — oder
+> wenn sie dort noch nicht lief. Weicht Ihnen das auf, liegt es an der Datei
+> auf der Karte, nicht an der Anzeige.
 
 ### Info und Akku
 
@@ -560,7 +562,10 @@ Auf `/info` stehen die Inhalte der beiden Panel-Seiten *Info* und *Akku*
 als zwei Tabellen: oben Gerät, Software, Geräte-Host und -Port, Verbindung,
 Netz- und PV-Leistung je Phase beziehungsweise Eingang, Temperaturen und
 Netzfrequenz; darunter Ladezustand, Akku-Leistung, Strom und Spannung,
-Temperatur, nächste Kalibrierung, Ladezyklen, SOH und Akku-Status. Die
+Temperatur, nächste Kalibrierung, Ladezyklen, SOH und Akku-Status. Am Ende
+steht die Tabelle *Gerät* — Wechselrichter-Status, Name, Firmware-Stände,
+Fahrslot, Laufzeit, freier Speicher, SD-Karte und -Takt, Adresse des Panels.
+Die
 Werte aktualisieren sich alle zehn Sekunden, ohne dass sich die Seite
 sichtbar neu aufbaut. Was das Gerät noch nicht gemeldet hat, steht als
 Strich — wie auf dem Panel.

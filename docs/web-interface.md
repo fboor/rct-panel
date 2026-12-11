@@ -25,15 +25,15 @@ port 80 and the radio, never at the same time.
 
 | Route              | Kind           | Purpose                                              |
 | ------------------ | -------------- | ---------------------------------------------------- |
-| `/`                | GET            | Overview: one card per meter of the device, energy bars, device details |
-| `/fluss`           | GET            | Energy flow: panel page 1 as a live SVG diagram, refreshed every 10 s  |
+| `/`                | GET            | Overview: one card per meter of the device, below them panel page 1's flow diagram live, refreshed every 10 s |
+| `/fluss`           | GET            | Energy: the panel's energy bars by period (Tag / Monat / Jahr / Gesamt) |
 | `/einstellungen` | GET / POST    | Device type, address, port, switched output, theme, maintenance; POST saves to NVS and restarts |
 | `/verlauf`        | GET            | 24 h and the history: line or band chart, period selection |
 | `/info`           | GET            | the panel's Info and Akku pages as two tables, refreshed every 10 s |
 | `/api/energie.json` | GET          | the energy figures of one period as numbers (`?zeitraum=tag\|monat\|jahr\|gesamt`) |
 | `/api/fluss.json`  | GET          | the current flow-diagram values, edge states and pill words as numbers |
 | `/api/verlauf.json` | GET          | the 24 h ring from RAM as numbers                     |
-| `/api/info.json`  | GET            | the 19 value texts of `/info`, in page order         |
+| `/api/info.json`  | GET            | the 30 value texts of `/info`, in page order         |
 | `/daten`           | GET            | list of the CSV files in `/hist`                      |
 | `/daten/<name>`    | GET            | one CSV file, `?tail=<bytes>` for the last n bytes    |
 | `/bilder`          | GET            | list of the screenshots in `/shot`                    |
@@ -214,25 +214,14 @@ would be a number without meaning.
 The grid is `repeat(auto-fit, minmax(140px, 1fr))`, so it fills the width with as
 many cards as fit, and the cards keep the same size whether there are four or one.
 
-### The energy bars on the overview
+### The flow diagram on the overview
 
-Below the cards stand five bars (generation, own consumption, feed-in, grid draw,
-consumption) with the value as text above them and a period switch **Tag | Monat |
-Jahr | Gesamt** above that — wording, colours and order as on the panel page
-*Energie*.
-
-They are fetched **once**, not reloaded. Reason: further down on the same page
-stands the form for the switched output's threshold, and a page that reloads itself
-overwrites what somebody is typing. The values are counters, a page from ten
-minutes ago is at worst ten minutes old, and reloading is one tap.
-
-### The flow page
-
-`/fluss` mirrors panel page 1 as a simplified SVG: PV, house, grid and battery
-nodes, their current powers, the battery's state of charge and the three pills
-under the diagram. The server fills in the current values, so the page reads
-correctly without JavaScript; the flow script then fetches `/api/fluss.json`
-immediately and every 10 s, the device poll interval, without reloading the page.
+Below the cards mirrors panel page 1 as a simplified SVG: PV, house, grid and
+battery nodes, their current powers, the battery's state of charge and the
+three pills under the diagram. The server fills in the current values, so the
+overview reads correctly without JavaScript; the flow script then fetches
+`/api/fluss.json` immediately and every 10 s, the device poll interval, without
+reloading the page.
 
 An active edge is red, an inactive one grey; the arrow points in the direction
 the power flows. The browser decides none of that: `flowState()` in
@@ -242,16 +231,31 @@ that end at them. In island mode the grid node shows the panel's crossed-out
 tower in red and a warning triangle stands on the house-grid connector, both
 driven by the `island` field of `/api/fluss.json`.
 
+### The energy page
+
+`/fluss` carries five bars (generation, own consumption, feed-in, grid draw,
+consumption) with the value as text above them and a period switch **Tag | Monat |
+Jahr | Gesamt** above that — wording, colours and order as on the panel page
+*Energie*. The bars used to stand on the overview, where the flow diagram
+stands now.
+
+They are fetched **once** on load and on a period switch, not polled. The
+values are counters, a page from ten minutes ago is at worst ten minutes old,
+and reloading is one tap.
+
 ### The info page
 
 `/info` shows the panel's Info page and Akku page as two tables: device
 identity, host and port, link state, the per-phase grid and PV figures,
 temperatures and frequency above; state of charge, battery power, current
 and voltage, temperature, next calibration, cycles, health and status
-below. The server formats every value the way the panel does and fills the
-page in, so it reads correctly without JavaScript; the info script then
+below. At the end stands the device table — inverter status, name, firmware
+versions, running slot, uptime, free memory, SD card and its clock, the
+panel's own address — that used to end the overview; its rows refresh with
+the rest. The server formats every value the way the panel does and fills
+the page in, so it reads correctly without JavaScript; the info script then
 fetches `/api/info.json` immediately and every 10 s. The answer carries the
-19 finished texts in page order — the browser only writes them into the
+30 finished texts in page order — the browser only writes them into the
 cells.
 
 ### The history page
@@ -644,5 +648,5 @@ test does not pass it. Reason and measurement in `docs/sd-history.md`.
 `main.cpp` calls `webStart()`/`webUpdate()` only in `normalOperation()`
 (`WIFI_READY` and no portal). `Configuration.cpp` calls `webStop()` before the
 portal takes over the radio. mDNS runs along (`rct-panel.local`), but is pure
-convenience: the IP stands on the panel's Service page and in the overview, and a
+convenience: the IP stands on the panel's Service page and in the device table on `/info`, and a
 network that blocks mDNS only loses the name.
