@@ -503,6 +503,7 @@ nehmen Sie die IP-Adresse).
 | Adresse | Inhalt |
 |---|---|
 | `/` | Übersicht: eine Karte je Zähler des Geräts (Netz, PV, Akku, Karte), Energiebalken, Geräteangaben |
+| `/fluss` | Energiefluss: Stromlauf wie auf Panel-Seite 1, aktualisiert sich alle zehn Sekunden |
 | `/einstellungen` | Einstellungen: Gerätetyp, Adresse, Port, Schaltausgang, Theme, Wartung — *Speichern* startet das Panel neu |
 | `/verlauf` | Verlauf: Liniendiagramm über 24 Stunden, Tag, Woche, Monat |
 | `/daten` | Liste der aufgezeichneten CSV-Dateien |
@@ -537,6 +538,18 @@ Zum Aktualisieren genügt ein Neuladen des Browsers.
 > hat — die Differenz beginnt dann mit der ersten Probe — oder wenn sie dort
 > noch nicht lief. Weicht Ihnen das auf, liegt es an der Datei auf der Karte,
 > nicht an der Anzeige.
+
+### Energiefluss
+
+Auf `/fluss` steht derselbe Stromlauf wie auf der ersten Panel-Seite: PV,
+Verbrauch, Netz und Akku als Knoten, darunter die drei Zustandsanzeigen
+Erzeugung, Verbrauch und Batterie. Der Akku-Knoten zeigt zusätzlich den
+Ladezustand. Eine rote Linie trägt gerade Strom; der Pfeil zeigt die
+Fließrichtung, eine graue Linie trägt keinen nennenswerten Strom.
+
+Die Seite lädt die Werte beim Öffnen und danach alle zehn Sekunden neu — ohne
+dass sich die Seite sichtbar neu aufbaut. Knoten, die das Gerät nicht hat
+(etwa ein Akku oder ein Hauszähler), fehlen samt ihren Linien.
 
 ### Verlauf
 

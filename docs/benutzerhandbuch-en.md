@@ -495,6 +495,7 @@ use the IP address).
 | Address | Content |
 |---|---|
 | `/` | Overview: one card per meter of the device (grid, PV, battery, card), energy bars, device information |
+| `/fluss` | Energy flow: flow diagram as on panel page 1, refreshed every ten seconds |
 | `/settings` | Settings: device type, address, port, switching output, theme, maintenance — *Save* restarts the panel |
 | `/history` | History: line diagram over 24 hours, day, week, month |
 | `/data` | List of recorded CSV files |
@@ -530,6 +531,18 @@ Refreshing the browser is enough to update.
 > — the difference then starts with the first sample — or when it
 > was not yet running there. If this catches your eye, it is due to the file on the card,
 > not the display.
+
+### Energy flow
+
+On `/fluss` is the same flow diagram as on the first panel page: PV, Load,
+Grid and Battery as nodes, with the three status pills Production, Consumption
+and Battery below. The battery node also shows the state of charge. A red line
+is carrying power at the moment; the arrow shows the direction of flow, while a
+grey line carries no appreciable power.
+
+The page loads the values when it opens and then every ten seconds — without
+visibly rebuilding the page. Nodes the device does not have (for example a
+battery or a house meter) are missing together with their lines.
 
 ### History
 

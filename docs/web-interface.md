@@ -26,9 +26,11 @@ port 80 and the radio, never at the same time.
 | Route              | Kind           | Purpose                                              |
 | ------------------ | -------------- | ---------------------------------------------------- |
 | `/`                | GET            | Overview: one card per meter of the device, energy bars, device details |
+| `/fluss`           | GET            | Energy flow: panel page 1 as a live SVG diagram, refreshed every 10 s  |
 | `/einstellungen` | GET / POST    | Device type, address, port, switched output, theme, maintenance; POST saves to NVS and restarts |
 | `/verlauf`        | GET            | 24 h and the history: line or band chart, period selection |
 | `/api/energie.json` | GET          | the energy figures of one period as numbers (`?zeitraum=tag\|monat\|jahr\|gesamt`) |
+| `/api/fluss.json`  | GET          | the current flow-diagram values, edge states and pill words as numbers |
 | `/api/verlauf.json` | GET          | the 24 h ring from RAM as numbers                     |
 | `/daten`           | GET            | list of the CSV files in `/hist`                      |
 | `/daten/<name>`    | GET            | one CSV file, `?tail=<bytes>` for the last n bytes    |
@@ -84,7 +86,7 @@ The measurement above is from 2026-10-02; it is in the boot log, with the `stall
 counter next to it, because that is the only number here that moves immediately
 with every change.
 
-### Two endpoints, both from RAM
+### Three endpoints, all from RAM
 
 `/api/energie.json?zeitraum=tag|monat|jahr|gesamt` delivers the five energy values
 of a period and the two percentages:
@@ -104,6 +106,25 @@ draws:
  "data":[{"t":1790875294,"v":[82,1214,750,0,-480,55]}, null, …],
  "from":1790875294,"to":1790884294}
 ```
+
+`/api/fluss.json` delivers the numbers behind panel page 1:
+
+```json
+{"tz":"...","have":1,"island":0,"caps":{"h":1,"g":1,"b":1},
+ "pv":813,"house":144,"grid":6,"bat":-649,"soc":14.2,
+ "e":[[1,0],[0,0],[1,0],[0,0],[0,0],[0,0]],
+ "pills":[{"w":"Erzeugung","s":1},{"w":"Unabhängig","s":1},{"w":"Laden","s":1}]}
+```
+
+* `pv`, `house`, `grid`, `bat`: watts with the panel's signs — grid positive is
+  draw, battery positive is discharge; `soc` is percent.
+* `e`: six `[active, reversed]` pairs in this order: PV→house, PV→grid,
+  PV→battery, battery→house, battery→grid, grid→house. `reversed` swaps the
+  direction drawn for the edge.
+* `pills`: `w` is the panel's word; `s` is only the colour state — 0 grey,
+  1 green, 2 orange, 3 red.
+* `caps.h`, `caps.g`, `caps.b`: house meter, grid meter and battery exist.
+  Until the device is known, all three are 1.
 
 Four rules with that, each one a place where something can go wrong:
 
@@ -126,15 +147,17 @@ Four rules with that, each one a place where something can go wrong:
 
 The numbers come from the same computations that fill the display pages:
 `guiEnergyPeriod()` calls `energyPeriodValues()`, `guiHistoryPoint()` reads the
-ring that `histPush()` writes. Page and JSON therefore cannot drift apart — the
-same discipline as `src/DataStatus.h` for the badge on panel and web.
+ring that `histPush()` writes, and the flow diagram reads `flowState()`.
+Page and JSON therefore cannot drift apart — the same discipline as
+`src/DataStatus.h` for the badge on panel and web.
 
 The ring is read point by point, not copied: 288 × 6 values plus timestamp would
 be 8 kB of RAM for a single request, and the answer is gone afterwards. The JSON
 answer itself is a `String` with a single reservation for the whole length.
 Measured on a filled answer from RAM: **16 kB** for the ring (288 points, `?k=`
-only against the cache), **163 bytes** for the energy values. Both go over Wi-Fi
-in one go; the effort is more in formatting than in sending.
+only against the cache), **163 bytes** for the energy values and a few hundred
+bytes for the flow values. All go over Wi-Fi in one go; the effort is more in
+formatting than in sending.
 
 ### The same number on both sides
 
@@ -198,6 +221,20 @@ They are fetched **once**, not reloaded. Reason: further down on the same page
 stands the form for the switched output's threshold, and a page that reloads itself
 overwrites what somebody is typing. The values are counters, a page from ten
 minutes ago is at worst ten minutes old, and reloading is one tap.
+
+### The flow page
+
+`/fluss` mirrors panel page 1 as a simplified SVG: PV, house, grid and battery
+nodes, their current powers, the battery's state of charge and the three pills
+under the diagram. The server fills in the current values, so the page reads
+correctly without JavaScript; the flow script then fetches `/api/fluss.json`
+immediately and every 10 s, the device poll interval, without reloading the page.
+
+An active edge is red, an inactive one grey; the arrow points in the direction
+the power flows. The browser decides none of that: `flowState()` in
+`src/gui/FlowLayout.h` is the one place that decides which lines carry, for
+panel and web alike. Nodes a device does not have stay hidden, with the lines
+that end at them.
 
 ### The history page
 
