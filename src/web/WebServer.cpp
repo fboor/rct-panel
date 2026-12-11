@@ -9,6 +9,8 @@
 //   /api/fluss.json        the flow diagram's numbers (panel page 1), as numbers
 //   /fluss                 panel page 1 (the flow diagram) as a web page, live
 //   /api/verlauf.json      the 24 h ring, as numbers
+//   /info                  the panel's Info and Akku pages, as a table
+//   /api/info.json         its 19 value texts, in page order
 //   /api/px.json           what our own code put on the bus (see handleApiPixel)
 //   /api/lcd.json          the panel's sync idle levels, changeable at runtime
 //   /.well-known/security.txt  security contact, RFC 9116
@@ -43,6 +45,7 @@
 #include "../i18n/Lang.h"
 #include "FirmwareVersion.h"
 #include "../output/Relay.h"
+#include "../device/BatteryStatus.h"
 #include "../device/Device.h"
 #include "../device/DeviceDriver.h"
 #include "../device/EventTime.h"
@@ -284,7 +287,7 @@ void sendMsg(int code, const char *msg) {
   s_server.send(code, "text/html; charset=utf-8", page);
 }
 
-// Navigation strip, shared by the real pages. The first four entries - the
+// Navigation strip, shared by the real pages. The first five entries - the
 // ones in use every day - stand in the strip; the rest (pictures, data,
 // logs, settings, update) sit behind the burger. The strip used to scroll
 // sideways on a phone and still hid half of itself on a desktop with nine
@@ -298,13 +301,14 @@ void addNav(String &page, const char *current) {
   } items[] = {{"/", T_NAV_HOME},
                {"/fluss", T_NAV_FLOW},
                {"/verlauf", T_NAV_VERLAUF},
+               {"/info", T_NAV_INFO},
                {"/ereignisse", T_NAV_EVENTS},
                {"/bilder", T_NAV_SHOTS},
                {"/daten", T_NAV_DATA},
                {"/logs", T_NAV_LOGS},
                {"/einstellungen", T_NAV_SETTINGS},
                {"/update", T_NAV_UPDATE}};
-  const int kStrip = 4; // entries before the burger
+  const int kStrip = 5; // entries before the burger
   auto link = [&items, &page, current](int i) {
     page += F("<a href=\"");
     page += items[i].href;
@@ -382,15 +386,16 @@ void addBarAttrs(String &b) {
 // withScript sends the chart logic and the chart script with the page. Only the
 // pages that have a chart pay for them: together about 30 kB, and a page without
 // a chart would only run them to find nothing to draw. withFlowScript sends the
-// flow page's own small script instead (web::kFlowScript, /fluss only), in the
-// same %K slot.
+// flow page's own small script instead (web::kFlowScript, /fluss only), and
+// withInfoScript the info page's (web::kInfoScript, /info only), in the same
+// %K slot.
 //
 // They are two placeholders and not one concatenation on purpose: each is a
 // flash string that becomes a String only for the moment of the replace, where
 // a joined string would be a second copy of both.
 void sendNavPage(const char *title, const char *current, const String &body,
                  const char *refreshTag = nullptr, bool withScript = false,
-                 bool withFlowScript = false) {
+                 bool withFlowScript = false, bool withInfoScript = false) {
   char t[48];
   escape(title, t, sizeof(t));
   String frame;
@@ -407,6 +412,7 @@ void sendNavPage(const char *title, const char *current, const String &body,
                strlen(t) +
                (withScript ? strlen_P(web::kLogic) + strlen_P(web::kScript) : 0) +
                (withFlowScript ? strlen_P(web::kFlowScript) : 0) +
+               (withInfoScript ? strlen_P(web::kInfoScript) : 0) +
                64);
   page = FPSTR(web::kShell);
   page.replace("%T", String(t));
@@ -420,6 +426,7 @@ void sendNavPage(const char *title, const char *current, const String &body,
   page.replace("%J", withScript ? String(FPSTR(web::kLogic)) : String());
   page.replace("%K", withScript ? String(FPSTR(web::kScript))
                  : withFlowScript ? String(FPSTR(web::kFlowScript))
+                 : withInfoScript ? String(FPSTR(web::kInfoScript))
                                   : String());
   // %B goes in last: the body carries values with percent signs and units, and
   // replacing the shell's tokens after that would read those as tokens.
@@ -1004,6 +1011,209 @@ static void handleApiFlow() {
   }
   j += F("]}");
   s_server.send(200, "application/json; charset=utf-8", j);
+}
+
+// --- /info: the panel's Info and Akku pages as one web page ------------------
+//
+// The 19 value texts of the two panel pages, formatted here the way the
+// panel formats them (same branches: connection and identity always, the
+// measured figures only once data has arrived, the "--" it starts from
+// before that). One formatter for the page and for /api/info.json, so the
+// two cannot show different texts - and the panel keeps its own copy in
+// refreshCb, which is where the thresholds above already live twice.
+
+// kW with the panel Info page's thresholds: three decimals where the value
+// is small, none where it runs away. "--" for a phase that is not finite.
+static void fmtKwInfo(char *buf, size_t n, float kw) {
+  if (!isfinite(kw)) {
+    snprintf(buf, n, "--");
+    return;
+  }
+  const float f = fabsf(kw);
+  if (f >= 100000.0f) {
+    fmtNumLang(buf, n, "%.0f kW", (double)kw);
+  } else if (f >= 100.0f) {
+    fmtNumLang(buf, n, "%.1f kW", (double)kw);
+  } else {
+    fmtNumLang(buf, n, "%.3f kW", (double)kw);
+  }
+}
+
+// The 19 values in page order: the 12 Info rows, then the 7 Akku rows. The
+// label arrays in handleInfo() stand in the same order - the JSON answer
+// and the page's spans are written from this one list.
+static void formatInfoValues(const DeviceState &s, char vals[][80]) {
+  static const char *const kInit[19] = {
+      "--", "--", "--", "--", "--", "-- s", "-- s", "-- kW", "-- kW",
+      "-- °C", "-- °C", "-- Hz",
+      "-- %", "--", "-- °C", "--", "--", "-- %", "--"};
+  for (int i = 0; i < 19; i++) {
+    snprintf(vals[i], 80, "%s", kInit[i]);
+  }
+
+  // Identity and connection: shown before the first measurement too.
+  snprintf(vals[0], 80, "%s", s.deviceName[0] ? s.deviceName : "--");
+  snprintf(vals[1], 80, "%s", s.firmwareVersion[0] ? s.firmwareVersion : "--");
+  snprintf(vals[2], 80, "%s", device_host);
+  snprintf(vals[3], 80, "%s", device_port);
+  snprintf(vals[4], 80, "%s", s.connected ? tr(T_D_LINK_UP) : tr(T_D_LINK_DOWN));
+  snprintf(vals[5], 80, tr(T_D_LASTDATA_AGO),
+           s.lastUpdateMs ? (unsigned long)(millis() - s.lastUpdateMs) / 1000 : 0UL);
+  snprintf(vals[6], 80, "%lu s", (unsigned long)(millis() / 1000));
+  {
+    char a[24], b[24], c[24];
+    fmtKwInfo(a, sizeof(a), s.gridW[0] / 1000.0f);
+    fmtKwInfo(b, sizeof(b), s.gridW[1] / 1000.0f);
+    fmtKwInfo(c, sizeof(c), s.gridW[2] / 1000.0f);
+    snprintf(vals[7], 80, "L1 %s  L2 %s  L3 %s", a, b, c);
+  }
+  {
+    char a[24], b[24], c[24];
+    fmtKwInfo(a, sizeof(a), s.genW[0] / 1000.0f);
+    fmtKwInfo(b, sizeof(b), s.genW[1] / 1000.0f);
+    fmtKwInfo(c, sizeof(c), s.extW / 1000.0f);
+    snprintf(vals[8], 80, "A %s  B %s  S0 %s", a, b, c);
+  }
+
+  if (!s.haveData) {
+    return; // the measured rows keep the panel's starting texts
+  }
+  fmtNumLang(vals[9], 80, "%.1f °C", (double)s.coreTemp);
+  fmtNumLang(vals[10], 80, "%.1f °C", (double)s.heatSinkTemp);
+  fmtNumLang(vals[11], 80, "%.2f Hz", (double)s.gridHz[0]);
+
+  fmtNumLang(vals[12], 80, "%.0f %%", (double)s.socPct);
+  // Battery sign as on the Akku page: charging "+", discharging "-".
+  fmtNumLang(vals[13], 80, "%+.3f kW  %.1f A  %.1f V", (double)(-s.batW / 1000.0f),
+             (double)(-s.batA), (double)s.batV);
+  fmtNumLang(vals[14], 80, "%.1f °C", (double)s.batteryTemp);
+
+  if (s.nextCalibTs) {
+    const time_t calib = (time_t)s.nextCalibTs;
+    struct tm tmv;
+    localtime_r(&calib, &tmv);
+    char date[16];
+    strftime(date, sizeof(date), langDateFmt(), &tmv);
+    const time_t nowT = time(nullptr);
+    if (nowT > 1000000000) { // synced (epoch after 2001-09-09)
+      const long days = (long)((calib - nowT) / 86400);
+      if (days < 0) {
+        snprintf(vals[15], 80, tr(T_D_CALIB_OVERDUE), date);
+      } else if (days == 0) {
+        snprintf(vals[15], 80, tr(T_D_CALIB_TODAY), date);
+      } else {
+        snprintf(vals[15], 80, tr(T_D_CALIB_DAYS), date, days);
+      }
+    } else {
+      snprintf(vals[15], 80, "%s", date);
+    }
+  }
+
+  fmtNumLang(vals[16], 80, "%.0f", (double)s.batteryCycles);
+  fmtNumLang(vals[17], 80, "%.1f %%", (double)s.batterySoh);
+  if (!s.haveBattery) {
+    snprintf(vals[18], 80, "%s", tr(T_D_TEND_NOBAT));
+  } else {
+    // One line here; the panel breaks before the raw word because its row
+    // is 280 px wide. The word that decided the state is the newer one
+    // when it answered, the older one otherwise - same choice as there.
+    char tmp[64];
+    batstatus::decode(s.batteryStatus, s.batteryStatus2, s.batW, tmp, sizeof(tmp));
+    const uint32_t raw = s.batteryStatus2 ? s.batteryStatus2 : s.batteryStatus;
+    snprintf(vals[18], 80, "%s (0x%04lX)", tmp, (unsigned long)raw);
+  }
+}
+
+// One JSON string, escaped. The value texts reach here only through
+// formatInfoValues - device name and firmware version among them, which
+// come from the device and may hold a quote. UTF-8 bytes pass through:
+// JSON text is Unicode, and the answer goes out as UTF-8.
+static void jsonAddString(String &j, const char *s) {
+  j += '"';
+  for (const char *p = s; *p; p++) {
+    const unsigned char c = (unsigned char)*p;
+    if (c == '"' || c == '\\') {
+      j += '\\';
+      j += (char)c;
+    } else if (c == '\n') {
+      j += F("\\n");
+    } else if (c == '\r') {
+      j += F("\\r");
+    } else if (c == '\t') {
+      j += F("\\t");
+    } else if (c < 0x20) {
+      char u[8];
+      snprintf(u, sizeof(u), "\\u%04x", c);
+      j += u;
+    } else {
+      j += (char)c;
+    }
+  }
+  j += '"';
+}
+
+// GET /api/info.json - the 19 value texts of /info, in page order. Finished
+// texts, not numbers: formatting them is the panel's job (the same code
+// writes the page), so the browser only puts them into the cells.
+static void handleApiInfo() {
+  const DeviceState &s = deviceState();
+  static char vals[19][80]; // one request at a time: the server is pumped
+                             // from loop(), never re-entered
+  formatInfoValues(s, vals);
+  String j;
+  j.reserve(1400);
+  j += F("{\"v\":[");
+  for (int i = 0; i < 19; i++) {
+    if (i) {
+      j += ',';
+    }
+    jsonAddString(j, vals[i]);
+  }
+  j += F("]}");
+  s_server.sendHeader("Cache-Control", "no-store");
+  s_server.send(200, "application/json; charset=utf-8", j);
+}
+
+// GET /info - the panel's Info page and Akku page as two tables.
+//
+// The page ships with the current texts filled in (correct before any
+// script runs); the small info script then refreshes the values every
+// 10 s from /api/info.json - the device poll interval, as on /fluss.
+// Labels and headings are the panel's own texts, so this page cannot drift
+// into a second wording for the same row.
+void handleInfo() {
+  static const LangId kInfoId[12] = {
+      T_D_IF_NAME, T_D_IF_SOFTWARE, T_D_IF_HOST,  T_D_IF_PORT,
+      T_D_IF_LINK, T_D_IF_LASTDATA, T_D_IF_UPTIME, T_D_IF_L1,
+      T_D_IF_PV,   T_D_IF_CORE,     T_D_IF_HEATSINK, T_D_IF_FREQ};
+  static const LangId kAkkuId[7] = {T_D_BA_SOC,    T_D_BA_POWER, T_D_BA_TEMP,
+                                    T_D_BA_CALIB,  T_D_BA_CYCLES, T_D_BA_SOH,
+                                    T_D_BA_STATUS};
+  const DeviceState &s = deviceState();
+  static char vals[19][80]; // see handleApiInfo
+  formatInfoValues(s, vals);
+
+  String b;
+  b.reserve(3400);
+  auto section = [&b, &vals](LangId head, const LangId *ids, int first, int n) {
+    b += F("<h2>");
+    b += tr(head);
+    b += F("</h2><table>");
+    for (int i = 0; i < n; i++) {
+      char eb[256];
+      escape(vals[first + i], eb, sizeof(eb));
+      b += F("<tr><td class=\"k\">");
+      b += tr(ids[i]);
+      b += F("</td><td class=\"v\"><span class=\"iv\">");
+      b += eb;
+      b += F("</span></td></tr>");
+    }
+    b += F("</table>");
+  };
+  section(T_D_HEAD_INFO, kInfoId, 0, 12);
+  section(T_D_HEAD_BATTERY, kAkkuId, 12, 7);
+
+  sendNavPage(tr(T_PAGE_INFO), "/info", b, nullptr, false, false, true);
 }
 
 // GET /fluss - panel page 1 (the flow diagram) as a web page.
@@ -2670,12 +2880,14 @@ void webStart() {
   s_server.on(Uri("/"), HTTP_GET, handleRoot);
   s_server.on(Uri("/fluss"), HTTP_GET, handleFlow);
   s_server.on(Uri("/verlauf"), HTTP_GET, handleVerlauf);
+  s_server.on(Uri("/info"), HTTP_GET, handleInfo);
   s_server.on(Uri("/ereignisse"), HTTP_GET, handleEvents);
   s_server.on(Uri("/api/energie.json"), HTTP_GET, handleApiEnergy);
   s_server.on(Uri("/api/fluss.json"), HTTP_GET, handleApiFlow);
     s_server.on(Uri("/api/px.json"), HTTP_GET, handleApiPixel);
     s_server.on(Uri("/api/lcd.json"), HTTP_GET, handleApiLcd);
   s_server.on(Uri("/api/verlauf.json"), HTTP_GET, handleApiHistory);
+  s_server.on(Uri("/api/info.json"), HTTP_GET, handleApiInfo);
   s_server.on(Uri("/daten"), HTTP_GET, handleData);
   s_server.on(Uri("/bilder"), HTTP_GET, handleShots);
   s_server.on(Uri("/logs"), HTTP_GET, handleLogs);

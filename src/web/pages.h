@@ -1301,6 +1301,27 @@ rpFlowLoad();
 setInterval(rpFlowLoad,10000);
 )";
 
+// The refresh of the page at /info (the panel's device and battery pages as
+// a web page). Same shape as the flow page's script and for the same reason a
+// block of its own: the panel sends the finished value texts
+// (/api/info.json, in the order the spans stand in the page), this block
+// only writes them into the cells. No label, threshold or wording lives
+// here - there is nothing to decide, only numbers that change.
+static const char kInfoScript[] PROGMEM = R"(
+var rpInfoTick=0;
+function rpInfoLoad(){
+  fetch('/api/info.json?k='+(rpInfoTick++)).then(function(r){
+    if(!r.ok){throw new Error(r.status)}
+    return r.json();
+  }).then(function(j){
+    var cells=document.querySelectorAll('.iv'),i;
+    for(i=0;i<cells.length&&i<j.v.length;i++){cells[i].textContent=j.v[i]}
+  }).catch(function(){});
+}
+rpInfoLoad();
+setInterval(rpInfoLoad,10000);
+)";
+
 } // namespace web
 
 #endif // RCT_WEB_PAGES_H

@@ -19,6 +19,7 @@ const char *const kLang[T_COUNT] = {
     "Start",                            // T_NAV_HOME
     "Energiefluss",                     // T_NAV_FLOW
     "Verlauf",                          // T_NAV_VERLAUF
+    "Info",                             // T_NAV_INFO
     "Ereignisse",                       // T_NAV_EVENTS
     "Daten",                            // T_NAV_DATA
     "Bilder",                           // T_NAV_SHOTS
@@ -29,6 +30,7 @@ const char *const kLang[T_COUNT] = {
     "RCT Power Panel",                  // T_PAGE_ROOT
     "Energiefluss",                     // T_PAGE_FLOW
     "Verlauf",                          // T_PAGE_VERLAUF
+    "Info",                             // T_PAGE_INFO
     "Ereignisse",                       // T_PAGE_EVENTS
     "Daten",                            // T_PAGE_DATA
     "Bilder",                           // T_PAGE_SHOTS
