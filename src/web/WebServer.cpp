@@ -699,7 +699,7 @@ void handleApiEnergy() {
 
   String j;
   j.reserve(320);
-  j = '{';
+  j += '{'; // not "= '{'": the simulator's String stub reads that as 123
   addTz(j);
   j += F("\"period\":\"");
   static const char *names[4] = {"day", "month", "year", "total"};
