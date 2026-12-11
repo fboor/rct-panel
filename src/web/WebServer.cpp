@@ -979,14 +979,15 @@ void handleFlow() {
          ".fl{width:100%;height:auto;display:block}"
          ".node{fill:#fff;stroke:#9aa5b1;stroke-width:1.5}"
          ".ico{fill:none;stroke:#565656;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}"
+         ".ico3{stroke-width:3.2}"
          ".icof{fill:#565656;stroke:none}"
          ".nv{font-size:13px;font-weight:600;fill:#1d2530;text-anchor:middle}"
          ".nvsm{font-size:11px}"
          ".pills{display:flex;gap:6px;margin-top:10px}"
          ".pill{flex:1;text-align:center;border-radius:8px;padding:9px 4px;"
-         "font-size:14px;background:#e8ebef;color:#5a6672}"
-         ".pill.p1{background:#12a40a;color:#fff}"
-         ".pill.p2{background:#f48756;color:#fff}"
+         "font-size:14px;background:#454545;color:#fff}"
+         ".pill.p1{background:#3ec97a;color:#fff}"
+         ".pill.p2{background:#f0a202;color:#fff}"
          ".pill.p3{background:#ca0c0f;color:#fff}"
          "</style>");
   b += F("<div class=\"chart\"><svg class=\"fl\" viewBox=\"0 0 360 324\" role=\"img\">");
@@ -1016,26 +1017,27 @@ void handleFlow() {
   }
 
   // The six edges, forward and reversed, order as flowEdgesWeb(): PV->Haus,
-  // PV->Netz, PV->Akku, Akku->Haus, Akku->Netz, Netz->Haus. Hub (180,160);
-  // the outer nodes - PV (66,106), grid (294,106), battery (180,268) - stand
-  // on the circle above, so the outer ways are its arcs, halved at their
-  // middles (180,26), (81,217) and (279,217) for the chevron. Ends run to
-  // the node centres; the circles, drawn after, cover them.
+  // PV->Netz, PV->Akku, Akku->Haus, Akku->Netz, Netz->Haus. The hub stands
+  // at the circle's centre (180,147); the outer nodes - PV (66,106), grid
+  // (294,106), battery (180,268) - stand on the circle above, so the outer
+  // ways are its arcs, halved at their middles (180,26), (81,217) and
+  // (279,217) for the chevron. Ends run to the node centres; the circles,
+  // drawn after, cover them.
   static const char kF[6][64] = {
-      "M66,106 L123,133 L180,160",
+      "M66,106 L123,126.5 L180,147",
       "M66,106 A121,121 0,0,1 180,26 A121,121 0,0,1 294,106",
       "M66,106 A121,121 0,0,0 81,217 A121,121 0,0,0 180,268",
-      "M180,268 L180,214 L180,160",
+      "M180,268 L180,207.5 L180,147",
       "M180,268 A121,121 0,0,0 279,217 A121,121 0,0,0 294,106",
-      "M294,106 L237,133 L180,160",
+      "M294,106 L237,126.5 L180,147",
   };
   static const char kR[6][64] = {
-      "M180,160 L123,133 L66,106",
+      "M180,147 L123,126.5 L66,106",
       "M294,106 A121,121 0,0,0 180,26 A121,121 0,0,0 66,106",
       "M180,268 A121,121 0,0,1 81,217 A121,121 0,0,1 66,106",
-      "M180,160 L180,214 L180,268",
+      "M180,147 L180,207.5 L180,268",
       "M294,106 A121,121 0,0,1 279,217 A121,121 0,0,1 180,268",
-      "M180,160 L237,133 L294,106",
+      "M180,147 L237,126.5 L294,106",
   };
   char lb[384];
   for (int i = 0; i < 6; i++) {
@@ -1071,14 +1073,15 @@ void handleFlow() {
     return v;
   };
 
-  // PV - the node that always exists: panel icon above, value below it.
+  // PV - the node that always exists: the panel's sun-over-panel glyph
+  // (dome and rays above a panel divided into four cells), value below it.
   b += F("<g id=\"nPv\"><circle cx=\"66\" cy=\"106\" r=\"30\" class=\"node\"/>");
-  b += F("<g class=\"ico\">"
-         "<circle cx=\"57\" cy=\"89\" r=\"3.5\"/>"
-         "<path d=\"M50,84 L52,86 M57,81 L57,84 M64,84 L62,86\"/>"
-         "<path d=\"M50,96 L82,96 L78,110 L54,110 Z M66,96 L66,110 "
-         "M58,96 L59.3,110 M74,96 L72.7,110 M52.3,103 L79.7,103 "
-         "M66,110 L66,114 M59,114 L73,114\"/>"
+  b += F("<g class=\"ico ico3\">"
+         "<path d=\"M59,89 A7.5,7.5 0 0,1 73,89\"/>"
+         "<path d=\"M49,83 L54,83 M78,83 L83,83 M52,95 L55,92 "
+         "M80,95 L77,92 M66,93 L66,97\"/>"
+         "<path d=\"M52,101 L80,101 L83,115 L49,115 Z M66,101 L66,115 "
+         "M51,108 L81,108\"/>"
          "</g>");
   nodeText("vPv", 66, 128, "nv", power(s.haveData, ruleGenerationW(s)));
   b += F("</g>");
@@ -1103,12 +1106,12 @@ void handleFlow() {
 
   // House - the hub.
   snprintf(lb, sizeof(lb),
-           "<g id=\"nHouse\"%s><circle cx=\"180\" cy=\"160\" r=\"34\" class=\"node\"/>",
+           "<g id=\"nHouse\"%s><circle cx=\"180\" cy=\"147\" r=\"34\" class=\"node\"/>",
            showH ? "" : " style=\"display:none\"");
   b += lb;
-  b += F("<path class=\"icof\" d=\"M180,138 L198,152 L194,152 L194,168 L186,168 "
-         "L186,158 L174,158 L174,168 L166,168 L166,152 L162,152 Z\"/>");
-  nodeText("vHouse", 180, 185, "nv", power(s.haveData && showH, ruleHouseW(s)));
+  b += F("<path class=\"icof\" d=\"M180,125 L198,139 L194,139 L194,155 L186,155 "
+         "L186,145 L174,145 L174,155 L166,155 L166,139 L162,139 Z\"/>");
+  nodeText("vHouse", 180, 172, "nv", power(s.haveData && showH, ruleHouseW(s)));
   b += F("</g>");
 
   // Battery: icon and state of charge inside the node, power below it -
@@ -1133,7 +1136,9 @@ void handleFlow() {
 
   b += F("</svg></div>");
 
-  // The three pills under the diagram, words and colours as on the panel.
+  // The three pills under the diagram, words as on the panel; the colours
+  // in the style above are the panel's too (COL_OK, ST_ORANGE, FLOW_RED
+  // and COL_BAR in GuiApp.cpp), not web colours of our own.
   b += F("<div class=\"pills\">");
   for (int i = 0; i < 3; i++) {
     char eb[48];
