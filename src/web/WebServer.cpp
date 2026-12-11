@@ -1299,9 +1299,10 @@ void handleFlow() {
   // The ring itself, behind the sectors: the panel draws it whenever the
   // house and the grid are there, so the diagram keeps its shape even when
   // nothing is moving. The three outer edges below lie on it and colour
-  // their sector over it. It is a circle - centre (180,147), radius 121,
-  // the circumcircle of the three outer nodes - so all three arcs share
-  // one centre instead of following an ellipse around the hub.
+  // their sector over it. It is a circle - centre (180,147), radius 121 -
+  // so all three arcs share one centre instead of following an ellipse
+  // around the hub, and the spokes to the outer nodes stand 120 degrees
+  // apart: the battery straight down, PV and grid up-left and up-right.
   if (showH && showG) {
     b += F("<circle cx=\"180\" cy=\"147\" r=\"121\" fill=\"none\" "
            "stroke=\"#ccd1d8\" stroke-width=\"1.5\"/>");
@@ -1309,26 +1310,26 @@ void handleFlow() {
 
   // The six edges, forward and reversed, order as flowEdgesWeb(): PV->Haus,
   // PV->Netz, PV->Akku, Akku->Haus, Akku->Netz, Netz->Haus. The hub stands
-  // at the circle's centre (180,147); the outer nodes - PV (66,106), grid
-  // (294,106), battery (180,268) - stand on the circle above, so the outer
-  // ways are its arcs, halved at their middles (180,26), (81,217) and
-  // (279,217) for the chevron. Ends run to the node centres; the circles,
-  // drawn after, cover them.
+  // at the circle's centre (180,147); the outer nodes - PV (75.2,86.5),
+  // grid (284.8,86.5), battery (180,268) - stand on the circle 120 degrees
+  // apart, so the outer ways are its arcs, halved at their middles
+  // (180,26), (75.2,207.5) and (284.8,207.5) for the chevron. Ends run to
+  // the node centres; the circles, drawn after, cover them.
   static const char kF[6][64] = {
-      "M66,106 L123,126.5 L180,147",
-      "M66,106 A121,121 0,0,1 180,26 A121,121 0,0,1 294,106",
-      "M66,106 A121,121 0,0,0 81,217 A121,121 0,0,0 180,268",
+      "M75.2,86.5 L127.6,116.8 L180,147",
+      "M75.2,86.5 A121,121 0,0,1 180,26 A121,121 0,0,1 284.8,86.5",
+      "M75.2,86.5 A121,121 0,0,0 75.2,207.5 A121,121 0,0,0 180,268",
       "M180,268 L180,207.5 L180,147",
-      "M180,268 A121,121 0,0,0 279,217 A121,121 0,0,0 294,106",
-      "M294,106 L237,126.5 L180,147",
+      "M180,268 A121,121 0,0,0 284.8,207.5 A121,121 0,0,0 284.8,86.5",
+      "M284.8,86.5 L232.4,116.8 L180,147",
   };
   static const char kR[6][64] = {
-      "M180,147 L123,126.5 L66,106",
-      "M294,106 A121,121 0,0,0 180,26 A121,121 0,0,0 66,106",
-      "M180,268 A121,121 0,0,1 81,217 A121,121 0,0,1 66,106",
+      "M180,147 L127.6,116.8 L75.2,86.5",
+      "M284.8,86.5 A121,121 0,0,0 180,26 A121,121 0,0,0 75.2,86.5",
+      "M180,268 A121,121 0,0,1 75.2,207.5 A121,121 0,0,1 75.2,86.5",
       "M180,147 L180,207.5 L180,268",
-      "M294,106 A121,121 0,0,1 279,217 A121,121 0,0,1 180,268",
-      "M180,147 L237,126.5 L294,106",
+      "M284.8,86.5 A121,121 0,0,1 284.8,207.5 A121,121 0,0,1 180,268",
+      "M180,147 L232.4,116.8 L284.8,86.5",
   };
   char lb[384];
   for (int i = 0; i < 6; i++) {
@@ -1369,8 +1370,8 @@ void handleFlow() {
   // circle at 80 %. Its value stands outside, lower left (pvValDx -53,
   // pvValDy 29; the y here is the baseline, the panel's dy is the label's
   // top, 11 px above it at this font size).
-  b += F("<g id=\"nPv\"><circle cx=\"66\" cy=\"106\" r=\"30\" class=\"node\"/>");
-  b += F("<g class=\"ico ico3\" transform=\"translate(66 106) scale(0.8) "
+  b += F("<g id=\"nPv\"><circle cx=\"75.2\" cy=\"86.5\" r=\"30\" class=\"node\"/>");
+  b += F("<g class=\"ico ico3\" transform=\"translate(75.2 86.5) scale(0.8) "
          "translate(-66 -98)\">"
          "<path d=\"M59,89 A7.5,7.5 0 0,1 73,89\"/>"
          "<path d=\"M49,83 L54,83 M78,83 L83,83 M52,95 L55,92 "
@@ -1378,27 +1379,34 @@ void handleFlow() {
          "<path d=\"M52,101 L80,101 L83,115 L49,115 Z M66,101 L66,115 "
          "M51,108 L81,108\"/>"
          "</g>");
-  nodeText("vPv", 13, 146, red[0] ? "nv on" : "nv",
+  nodeText("vPv", 22, 127, red[0] ? "nv on" : "nv",
            power(s.haveData, ruleGenerationW(s)));
   b += F("</g>");
 
-  // Grid, with the island mark beside it while the grid is gone.
+  // Grid, with the island mark beside it while the grid is gone. The glyph
+  // is the panel's own: GuiApp draws MDI "transmission-tower" (kFlowGridIcon)
+  // from its icon font, so the same path stands here, filled, scaled from
+  // its 24-unit box into the node. The hand-drawn pylon it replaces had two
+  // full crossbars and an X brace - a different sign than the panel's.
   snprintf(lb, sizeof(lb),
-           "<g id=\"nGrid\"%s><circle cx=\"294\" cy=\"106\" r=\"30\" class=\"node\"/>",
+           "<g id=\"nGrid\"%s><circle cx=\"284.8\" cy=\"86.5\" r=\"30\" class=\"node\"/>",
            showG ? "" : " style=\"display:none\"");
   b += lb;
-  b += F("<g class=\"ico\" transform=\"translate(294 106) scale(0.8) "
-         "translate(-294 -99)\"><path d=\"M282,86 L306,86 M282,86 L282,90 "
-         "M294,86 L294,90 M306,86 L306,90 M280,94 L308,94 M280,94 L280,97 "
-         "M294,94 L294,97 M308,94 L308,97 M290,86 L284,112 M298,86 L304,112 "
-         "M287,99 L301,105 M301,99 L287,105\"/></g>");
+  b += F("<g transform=\"translate(284.8 86.5) scale(0.92) translate(-12 -12)\">"
+         "<path class=\"icof\" d=\"M8.28,5.45L6.5,4.55L7.76,2H16.23L17.5,4.55"
+         "L15.72,5.44L15,4H9L8.28,5.45M18.62,8H14.09L13.3,5H10.7L9.91,8H5.38"
+         "L4.1,10.55L5.89,11.44L6.62,10H17.38L18.1,11.45L19.89,10.56L18.62,8"
+         "M17.77,22H15.7L15.46,21.1L12,15.9L8.53,21.1L8.3,22H6.23L9.12,11"
+         "H11.19L10.83,12.35L12,14.1L13.16,12.35L12.81,11H14.88L17.77,22"
+         "M11.4,15L10.5,13.65L9.32,18.13L11.4,15M14.68,18.12L13.5,13.64"
+         "L12.6,15L14.68,18.12Z\"/></g>");
   // Outside, lower right (gridValDx 58, gridValDy 28), mirrored to the PV.
-  nodeText("vGrid", 352, 145, red[2] ? "nv on" : "nv",
+  nodeText("vGrid", 343, 126, red[2] ? "nv on" : "nv",
            power(s.haveData && showG, s.gridExchangeW));
   b += F("</g>");
   const bool isl = s.islandMode && s.islandKnown && showG;
   snprintf(lb, sizeof(lb),
-           "<text id=\"isl\" x=\"330\" y=\"84\" font-size=\"16\" fill=\"#ca0c0f\" "
+           "<text id=\"isl\" x=\"321\" y=\"65\" font-size=\"16\" fill=\"#ca0c0f\" "
            "text-anchor=\"middle\"%s>&#9888;</text>",
            isl ? "" : " style=\"display:none\"");
   b += lb;
