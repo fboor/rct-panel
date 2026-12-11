@@ -502,7 +502,7 @@ nehmen Sie die IP-Adresse).
 
 | Adresse | Inhalt |
 |---|---|
-| `/` | Übersicht: eine Karte je Zähler des Geräts (Netz, PV, Akku, Karte), darunter der Stromlauf wie auf Panel-Seite 1, aktualisiert sich alle zehn Sekunden |
+| `/` | Übersicht: die vier Tageswerte (Erzeugt, Verbrauch, Eingespeist, Autarkie), darunter der Stromlauf wie auf Panel-Seite 1, aktualisiert sich alle zehn Sekunden |
 | `/fluss` | Energie: oben die vier aktuellen Werte wie auf der Start-Seite, darunter die fünf Energiebalken mit Zeitraumwahl Tag, Monat, Jahr, Gesamt |
 | `/einstellungen` | Einstellungen: Gerätetyp, Adresse, Port, Schaltausgang, Theme, Wartung — *Speichern* startet das Panel neu |
 | `/verlauf` | Verlauf: Liniendiagramm über 24 Stunden, Tag, Woche, Monat |
@@ -517,8 +517,10 @@ Sie es ansehen.
 
 ### Energie auf der Übersicht
 
-Die Karten oben folgen dem Gerät: ein Gerät ohne Hauszähler, Akku oder Netzzähler
-zeigt nur die Karten, für die es Werte gibt. Darunter steht der Stromlauf wie
+Die vier Kacheln oben zeigen die Tageswerte wie auf der Panel-Seite *Heute*:
+Erzeugt, Verbrauch, Eingespeist und Autarkie. Was das Gerät nicht misst
+(etwa den Verbrauch ohne Hauszähler), steht als Strich; vor dem ersten
+Empfang stehen alle vier als Strich. Darunter steht der Stromlauf wie
 auf der ersten Panel-Seite — siehe *Energiefluss* unten.
 
 ### Energiefluss

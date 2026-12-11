@@ -25,7 +25,7 @@ port 80 and the radio, never at the same time.
 
 | Route              | Kind           | Purpose                                              |
 | ------------------ | -------------- | ---------------------------------------------------- |
-| `/`                | GET            | Overview: one card per meter of the device, below them panel page 1's flow diagram live, refreshed every 10 s |
+| `/`                | GET            | Overview: the four day tiles (Produced, Consumed, Fed in, Self-sufficiency), below them panel page 1's flow diagram live, refreshed every 10 s |
 | `/fluss`           | GET            | Energy: the panel's energy bars by period (Tag / Monat / Jahr / Gesamt) |
 | `/einstellungen` | GET / POST    | Device type, address, port, switched output, theme, maintenance; POST saves to NVS and restarts |
 | `/verlauf`        | GET            | 24 h and the history: line or band chart, period selection |
@@ -203,13 +203,15 @@ added exactly once, on both sides: in the panel in `energyPeriodValues`
 (`pv += ext; load += ext;`), in the browser in `rpEnergy`
 (`pv = Δpv_a + Δpv_b + Δext`, `load = Δload + Δext`).
 
-### The cards follow the device
+### The day cards
 
-The cards (grid, PV, battery, card; on an RCT Power all four) are built from the
-capabilities of the device, not from a fixed list: a device without household
-meter, battery or grid meter gets only the cards for which there are values. The
-reason is the same rule as on the panel — a card for a meter that does not exist
-would be a number without meaning.
+Under the *Heute* heading stand the panel's Heute page as four tiles:
+*Erzeugt*, *Verbrauch*, *Eingespeist*, *Autarkie* — the day's counters
+through the panel's rules (`rulePeriod`, period 0), formatted as there.
+A figure whose counter the device does not have stays a dash, as do all
+four before the first frame of data — a card for a meter that does not exist
+would be a number without meaning. The same four tiles stand at the top of
+the Energy page.
 
 The grid is `repeat(auto-fit, minmax(140px, 1fr))`, so it fills the width with as
 many cards as fit, and the cards keep the same size whether there are four or one.
@@ -233,7 +235,7 @@ driven by the `island` field of `/api/fluss.json`.
 
 ### The energy page
 
-`/fluss` carries the overview's four current-value cards at the top,
+`/fluss` carries the overview's four day cards at the top,
 identical to the overview's, and below them, under an *Overview* heading,
 five bars (generation, own
 consumption, feed-in, grid draw, consumption) with the value as text above

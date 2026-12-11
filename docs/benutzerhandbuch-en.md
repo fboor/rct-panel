@@ -494,8 +494,8 @@ use the IP address).
 
 | Address | Content |
 |---|---|
-| `/` | Overview: one card per meter of the device (grid, PV, battery, card), below them the flow diagram as on panel page 1, refreshed every ten seconds |
-| `/fluss` | Energy: at the top the four current values as on the start page, below them the five energy bars with period choice Day, Month, Year, Total |
+| `/` | Overview: the four day tiles (Produced, Consumed, Fed in, Self-sufficiency), below them the flow diagram as on panel page 1, refreshed every ten seconds |
+| `/fluss` | Energy: at the top the four day tiles as on the start page, below them the five energy bars with period choice Day, Month, Year, Total |
 | `/settings` | Settings: device type, address, port, switching output, theme, maintenance — *Save* restarts the panel |
 | `/history` | History: line diagram over 24 hours, day, week, month |
 | `/info` | Info: device data and battery values as on the panel pages *Info* and *Battery*, refreshed every ten seconds |
@@ -509,10 +509,11 @@ which you view it.
 
 ### Energy on the Overview
 
-The cards at the top follow the device: a device without a house meter,
-battery or grid meter only shows the cards for which there are values. Below
-them stands the flow diagram as on the first panel page — see *Energy flow*
-below.
+The four tiles at the top show the day's figures as on the panel page
+*Today*: Produced, Consumed, Fed in and Self-sufficiency. What the device
+does not measure (consumption without a house meter, for example) stands as
+a dash, as do all four before the first reception. Below them stands the
+flow diagram as on the first panel page — see *Energy flow* below.
 
 ### Energy flow
 
