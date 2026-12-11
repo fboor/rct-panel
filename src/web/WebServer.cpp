@@ -863,6 +863,34 @@ static void flowEdgesWeb(const FlowState &st, int edges[6][2]) {
   edges[5][1] = st.hausInsNetz ? 1 : 0;
 }
 
+// Which node numbers the panel prints red: pv, house, grid, battery - the
+// same rule refreshCb applies to its value labels (a real flow at the node
+// and one of its lines carrying it), decided here so the browser only paints
+// it. The panel blanks a number nothing carries; the web page keeps showing
+// the measurement, in the idle colour, so red keeps meaning "carrying".
+static void flowValueRedWeb(const DeviceState &s, const FlowState &st,
+                            int red[4]) {
+  const bool alle = !s.caps.isKnown();
+  const bool showH = s.caps.houseMeter || alle;
+  const bool showG = s.caps.gridMeter || alle;
+  const bool showB = s.caps.battery || alle;
+  red[0] = (s.haveData && ruleGenerationW(s) >= kFlowActiveW && st.pvTraegt)
+               ? 1
+               : 0;
+  red[1] = (s.haveData && showH && ruleHouseW(s) >= kFlowActiveW &&
+            st.hausTraegt)
+               ? 1
+               : 0;
+  red[2] = (s.haveData && showG && fabsf(s.gridExchangeW) >= kFlowGridActiveW &&
+            st.netzTraegt)
+               ? 1
+               : 0;
+  red[3] = (s.haveData && showB && fabsf(s.batW) >= kFlowActiveW &&
+            (st.akkuInsHaus || st.pvAnsAkku || st.netzAnAkku))
+               ? 1
+               : 0;
+}
+
 // GET /api/fluss.json
 //
 // The numbers behind panel page 1 (the flow diagram): the four node values
@@ -874,6 +902,8 @@ static void flowEdgesWeb(const FlowState &st, int edges[6][2]) {
 //   pv/house/grid/bat  watts; grid + = draw, bat + = discharging (panel signs)
 //   soc                state of charge in %
 //   e                  six [active, reversed] pairs, order as flowEdgesWeb()
+//   v                  four [pv, house, grid, battery] red flags for the node
+//                      numbers, order as the watts above
 //   pills              word + colour state per pill, as on the panel
 //   caps               which nodes exist (h = house meter, g = grid meter,
 //                      b = battery); all three until the device is known
@@ -886,6 +916,8 @@ static void handleApiFlow() {
   const FlowState st = flowState(s, false);
   int edges[6][2];
   flowEdgesWeb(st, edges);
+  int red[4];
+  flowValueRedWeb(s, st, red);
   FlowPillWeb pills[3];
   flowPillsWeb(s, st, pills);
 
@@ -923,6 +955,14 @@ static void handleApiFlow() {
     snprintf(b, sizeof(b), "[%d,%d]", edges[i][0], edges[i][1]);
     j += b;
   }
+  j += F("],\"v\":[");
+  for (int i = 0; i < 4; i++) {
+    if (i) {
+      j += ',';
+    }
+    snprintf(b, sizeof(b), "%d", red[i]);
+    j += b;
+  }
   j += F("],\"pills\":[");
   for (int i = 0; i < 3; i++) {
     if (i) {
@@ -951,7 +991,15 @@ static void handleApiFlow() {
 // Geometry: a fixed viewBox the browser scales, modelled on the panel's
 // ring - the house is the hub, PV, grid and battery stand on a circle
 // around it, the spokes to the hub are straight and the three outer ways
-// follow the circle. Every edge path carries its midpoint vertex, where
+// follow the circle. The node icons stand centred in their circles at
+// 80 %, leaving the panel's margin of white to the rim; the power values
+// stand OUTSIDE the circles at the panel's own offsets (UiFlow's
+// pvValDx/Dy and theirs: the number's middle moved from its node, PV to
+// the lower left, grid and battery to the lower right, the house to the
+// right of the battery spoke), red where the panel prints red
+// (flowValueRedWeb), grey where it would blank the number. Only the
+// battery's state of charge stays inside its node, as on the panel.
+// Every edge path carries its midpoint vertex, where
 // the chevron sits (marker-mid) as the panel's arrowhead sits on its
 // sector's middle, and both directions in data-f/data-r (an arc's sweep
 // flag flips with its direction, so swapping ends alone would not do).
@@ -964,6 +1012,8 @@ void handleFlow() {
   const FlowState st = flowState(s, false);
   int edges[6][2];
   flowEdgesWeb(st, edges);
+  int red[4];
+  flowValueRedWeb(s, st, red);
   FlowPillWeb pills[3];
   flowPillsWeb(s, st, pills);
   const bool alle = !s.caps.isKnown();
@@ -981,8 +1031,8 @@ void handleFlow() {
          ".ico{fill:none;stroke:#565656;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}"
          ".ico3{stroke-width:3.2}"
          ".icof{fill:#565656;stroke:none}"
-         ".nv{font-size:13px;font-weight:600;fill:#1d2530;text-anchor:middle}"
-         ".nvsm{font-size:11px}"
+         ".nv{font-size:13px;font-weight:600;fill:#565656;text-anchor:middle}"
+         ".nv.on{fill:#ca0c0f}"
          ".pills{display:flex;gap:6px;margin-top:10px}"
          ".pill{flex:1;text-align:center;border-radius:8px;padding:9px 4px;"
          "font-size:14px;background:#454545;color:#fff}"
@@ -990,7 +1040,11 @@ void handleFlow() {
          ".pill.p2{background:#f0a202;color:#fff}"
          ".pill.p3{background:#ca0c0f;color:#fff}"
          "</style>");
-  b += F("<div class=\"chart\"><svg class=\"fl\" viewBox=\"0 0 360 324\" role=\"img\">");
+  // The viewBox reaches past the ring on both sides: the PV and grid
+  // values stand outside their nodes, at the panel's offsets, and a
+  // kilowatt figure centred 53/58 px from its node would clip at the
+  // ring's own width.
+  b += F("<div class=\"chart\"><svg class=\"fl\" viewBox=\"-28 0 416 324\" role=\"img\">");
   b += F("<defs>");
   // Open chevrons, not filled triangles: the panel's arrowheads are two
   // strokes straddling the line, tip on it - same mark here, at the path's
@@ -1074,16 +1128,21 @@ void handleFlow() {
   };
 
   // PV - the node that always exists: the panel's sun-over-panel glyph
-  // (dome and rays above a panel divided into four cells), value below it.
+  // (dome and rays above a panel divided into four cells), centred in its
+  // circle at 80 %. Its value stands outside, lower left (pvValDx -53,
+  // pvValDy 29; the y here is the baseline, the panel's dy is the label's
+  // top, 11 px above it at this font size).
   b += F("<g id=\"nPv\"><circle cx=\"66\" cy=\"106\" r=\"30\" class=\"node\"/>");
-  b += F("<g class=\"ico ico3\">"
+  b += F("<g class=\"ico ico3\" transform=\"translate(66 106) scale(0.8) "
+         "translate(-66 -98)\">"
          "<path d=\"M59,89 A7.5,7.5 0 0,1 73,89\"/>"
          "<path d=\"M49,83 L54,83 M78,83 L83,83 M52,95 L55,92 "
          "M80,95 L77,92 M66,93 L66,97\"/>"
          "<path d=\"M52,101 L80,101 L83,115 L49,115 Z M66,101 L66,115 "
          "M51,108 L81,108\"/>"
          "</g>");
-  nodeText("vPv", 66, 128, "nv", power(s.haveData, ruleGenerationW(s)));
+  nodeText("vPv", 13, 146, red[0] ? "nv on" : "nv",
+           power(s.haveData, ruleGenerationW(s)));
   b += F("</g>");
 
   // Grid, with the island mark beside it while the grid is gone.
@@ -1091,11 +1150,14 @@ void handleFlow() {
            "<g id=\"nGrid\"%s><circle cx=\"294\" cy=\"106\" r=\"30\" class=\"node\"/>",
            showG ? "" : " style=\"display:none\"");
   b += lb;
-  b += F("<g class=\"ico\"><path d=\"M282,86 L306,86 M282,86 L282,90 "
+  b += F("<g class=\"ico\" transform=\"translate(294 106) scale(0.8) "
+         "translate(-294 -99)\"><path d=\"M282,86 L306,86 M282,86 L282,90 "
          "M294,86 L294,90 M306,86 L306,90 M280,94 L308,94 M280,94 L280,97 "
          "M294,94 L294,97 M308,94 L308,97 M290,86 L284,112 M298,86 L304,112 "
          "M287,99 L301,105 M301,99 L287,105\"/></g>");
-  nodeText("vGrid", 294, 128, "nv", power(s.haveData && showG, s.gridExchangeW));
+  // Outside, lower right (gridValDx 58, gridValDy 28), mirrored to the PV.
+  nodeText("vGrid", 352, 145, red[2] ? "nv on" : "nv",
+           power(s.haveData && showG, s.gridExchangeW));
   b += F("</g>");
   const bool isl = s.islandMode && s.islandKnown && showG;
   snprintf(lb, sizeof(lb),
@@ -1109,21 +1171,29 @@ void handleFlow() {
            "<g id=\"nHouse\"%s><circle cx=\"180\" cy=\"147\" r=\"34\" class=\"node\"/>",
            showH ? "" : " style=\"display:none\"");
   b += lb;
-  b += F("<path class=\"icof\" d=\"M180,125 L198,139 L194,139 L194,155 L186,155 "
-         "L186,145 L174,145 L174,155 L166,155 L166,139 L162,139 Z\"/>");
-  nodeText("vHouse", 180, 172, "nv", power(s.haveData && showH, ruleHouseW(s)));
+  // The house glyph is centred in its circle now that the value has moved
+  // out (the panel centres it too); the value stands lower right
+  // (hubValDx 53, hubValDy 29), right of the battery spoke.
+  b += F("<path class=\"icof\" transform=\"translate(180 147) scale(0.8) "
+         "translate(-180 -140)\" d=\"M180,125 L198,139 L194,139 L194,155 "
+         "L186,155 L186,145 L174,145 L174,155 L166,155 L166,139 L162,139 Z\"/>");
+  nodeText("vHouse", 233, 187, red[1] ? "nv on" : "nv",
+           power(s.haveData && showH, ruleHouseW(s)));
   b += F("</g>");
 
-  // Battery: icon and state of charge inside the node, power below it -
-  // the panel puts the power outside its circle too, for the same reason:
-  // icon, percent and watts are three rows, and the circle holds two.
+  // Battery: icon (at 80 %, still above the middle) and state of charge
+  // inside the node, as on the panel; the power stands outside to the
+  // lower right (batValDx 60, batValDy 19), not centred under the node -
+  // there is no room under it, the node is the ring's lowest point.
   snprintf(lb, sizeof(lb),
            "<g id=\"nBat\"%s><circle cx=\"180\" cy=\"268\" r=\"30\" class=\"node\"/>",
            showB ? "" : " style=\"display:none\"");
   b += lb;
+  b += F("<g transform=\"translate(181 257.5) scale(0.8) translate(-181 -257.5)\">");
   b += F("<g class=\"ico\"><rect x=\"166\" y=\"250\" width=\"26\" height=\"15\" rx=\"2\"/></g>");
   b += F("<rect x=\"192\" y=\"254.5\" width=\"4\" height=\"6\" class=\"icof\"/>");
   b += F("<rect x=\"169\" y=\"253\" width=\"17\" height=\"9\" class=\"icof\"/>");
+  b += F("</g>");
   char soc[16];
   if (s.haveData && showB) {
     snprintf(soc, sizeof(soc), "%.0f %%", (double)s.socPct);
@@ -1131,7 +1201,8 @@ void handleFlow() {
     soc[0] = '\0';
   }
   nodeText("vSoc", 180, 284, "nv", soc);
-  nodeText("vBat", 180, 314, "nvsm", power(s.haveData && showB, s.batW));
+  nodeText("vBat", 240, 298, red[3] ? "nv on" : "nv",
+           power(s.haveData && showB, s.batW));
   b += F("</g>");
 
   b += F("</svg></div>");

@@ -112,7 +112,7 @@ draws:
 ```json
 {"tz":"...","have":1,"island":0,"caps":{"h":1,"g":1,"b":1},
  "pv":813,"house":144,"grid":6,"bat":-649,"soc":14.2,
- "e":[[1,0],[0,0],[1,0],[0,0],[0,0],[0,0]],
+ "e":[[1,0],[0,0],[1,0],[0,0],[0,0],[0,0]],"v":[1,1,0,1],
  "pills":[{"w":"Erzeugung","s":1},{"w":"Unabhängig","s":1},{"w":"Laden","s":1}]}
 ```
 
@@ -121,6 +121,8 @@ draws:
 * `e`: six `[active, reversed]` pairs in this order: PV→house, PV→grid,
   PV→battery, battery→house, battery→grid, grid→house. `reversed` swaps the
   direction drawn for the edge.
+* `v`: which node numbers print red, in the order pv, house, grid, battery —
+  the panel's rule (a real flow at the node and a line carrying it).
 * `pills`: `w` is the panel's word; `s` is only the colour state — 0 grey,
   1 green, 2 orange, 3 red.
 * `caps.h`, `caps.g`, `caps.b`: house meter, grid meter and battery exist.

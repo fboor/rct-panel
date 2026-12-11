@@ -1236,6 +1236,13 @@ function rpFlowApply(j){
   rpFlowEl('vHouse').textContent=(have&&j.caps.h)?rpFlowFmt(j.house):'--';
   rpFlowEl('vGrid').textContent=(have&&j.caps.g)?rpFlowFmt(j.grid):'--';
   rpFlowEl('vBat').textContent=(have&&j.caps.b)?rpFlowFmt(j.bat):'--';
+  // Red where the panel prints its number red (j.v, decided there): the
+  // browser only paints it, as with the lines.
+  var v=j.v||[0,0,0,0];
+  rpFlowEl('vPv').setAttribute('class',v[0]?'nv on':'nv');
+  rpFlowEl('vHouse').setAttribute('class',v[1]?'nv on':'nv');
+  rpFlowEl('vGrid').setAttribute('class',v[2]?'nv on':'nv');
+  rpFlowEl('vBat').setAttribute('class',v[3]?'nv on':'nv');
   rpFlowEl('vSoc').textContent=(have&&j.caps.b)?Math.round(j.soc)+' %':'';
   rpFlowEl('nHouse').style.display=j.caps.h?'':'none';
   rpFlowEl('nGrid').style.display=j.caps.g?'':'none';
