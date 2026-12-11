@@ -277,7 +277,7 @@ const char *const kLang[T_COUNT] = {
     "Geräte-Host:",   // T_D_IF_HOST
     "Geräte-Port:",   // T_D_IF_PORT
     "Link:",          // T_D_IF_LINK
-    "Last data:",     // T_D_IF_LASTDATA
+    "Aktualisiert:",  // T_D_IF_LASTDATA
     "Uptime:",        // T_D_IF_UPTIME
     "Netz:",          // T_D_IF_L1
     "PV:",            // T_D_IF_PV

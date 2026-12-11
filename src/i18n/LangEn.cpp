@@ -285,12 +285,12 @@ const char *const kLang[T_COUNT] = {
 
     // --- Anzeige: Akku ---------------------------------------------
     "Battery SOC:",      // T_D_BA_SOC
-    "Battery:",          // T_D_BA_POWER
-    "Battery temp:",     // T_D_BA_TEMP
+    "Values:",           // T_D_BA_POWER
+    "Temperature:",      // T_D_BA_TEMP
     "Calibration:",      // T_D_BA_CALIB
     "Cycles:",           // T_D_BA_CYCLES
     "SOH:",              // T_D_BA_SOH
-    "Battery status:",   // T_D_BA_STATUS
+    "Status:",           // T_D_BA_STATUS
     "yes",               // T_D_YES
     "no",                // T_D_NO
     "%s (overdue)",      // T_D_CALIB_OVERDUE
