@@ -27,6 +27,7 @@
 #include <math.h>
 
 #include "../device/DeviceCaps.h"
+#include "../device/Rules.h"
 #include "../ui/UiLayout.h"
 
 // A node of the diagram: where its centre is, how big, and whether it is there
@@ -163,6 +164,100 @@ struct FlowNetzPfeile {
 constexpr FlowNetzPfeile flowNetzPfeile(bool meterBezug) {
   return meterBezug ? FlowNetzPfeile{true, true, false, false, false}
                     : FlowNetzPfeile{false, false, true, true, true};
+}
+
+// Which lines of the diagram carry something, and what the three buttons say -
+// decided once from the split, so the connectors, the ring sectors, the node
+// numbers and the buttons cannot disagree about whether a flow exists. The web
+// interface's flow page (/api/fluss.json in WebServer.cpp) reads the same
+// answers: a second copy of these booleans there would be a second opinion
+// about the same meters, and the two pictures would drift apart exactly the
+// way a button reading the meters itself once did (see flowButtons() above).
+//
+// pvIstDieGanzeseite is the one input that is not a meter reading: on the
+// one-node layout there is no house for the panels' share to reach, and the
+// PV node still has to be named whenever something is produced. The panel
+// passes !linkPv.visible; the web page has no one-node layout and passes false.
+//
+// Not constexpr: the firmware compiles as C++11, where a constexpr function
+// may only be a single return (see flowButtons() above).
+struct FlowState {
+  FlowSplit fs;
+  FlowNetzPfeile netzPfeile;
+  // The four ring sectors, each at the floor of the node it runs into or out
+  // of: the two that touch the grid ask the grid (30 W), the two that touch
+  // the battery ask the battery (10 W). Measured on 2026-10-11, where the
+  // battery's share of the grid line stood at 15 W: the lower right arc was
+  // lit, the grid node showed no figure - an arrow for a feed-in of two watts.
+  bool pvAnsNetz;
+  bool pvAnsAkku;
+  bool akkuAnNetz;
+  bool netzAnAkku;
+  // The two directions of the grid spoke, and the battery spoke both ways.
+  bool netzInsHaus;
+  bool hausInsNetz;
+  bool akkuInsHaus;
+  // Which way the battery's line runs. The spoke itself is one line, lit for
+  // both directions, and the arrow is swapped by houseToBattery - so the
+  // button has to use the same rule. Lumping both directions into "the line
+  // carries something" is what made a battery that was CHARGING from the
+  // household say "Entladen" (MEASURED on the panel on 2026-10-19, house with
+  // generation, battery at -45 W).
+  bool akkuLaedtGezeichnet;
+  bool akkuEntlaedtGezeichnet;
+  // The panel spoke to the PV: the share that reaches the house.
+  bool pvFliesst;
+  // Whether a node's number may be named at all: its lines carry something.
+  bool pvTraegt;   // PV node (including the one-node layout, see above)
+  bool netzTraegt; // grid node: any of its five lines
+  bool hausTraegt; // house node: any line reaching it, either way
+  FlowButtons buttons;
+};
+
+inline FlowState flowState(const DeviceState &s, bool pvIstDieGanzeseite) {
+  FlowState st;
+  // What goes where, once. The connectors and the ring both read it, so a
+  // connector and the sector beside it cannot disagree about the same power.
+  st.fs = ruleFlowSplit(s);
+  // Which way the meter runs is decided once, in flowNetzPfeile() above, from
+  // the meter's sign: a node cannot be a source and a sink at the same time.
+  const bool ohneDaten = !s.haveData;
+  st.netzPfeile = flowNetzPfeile(!ohneDaten && s.gridExchangeW > 0.0f);
+  st.pvAnsNetz = st.netzPfeile.pvInsNetz && !ohneDaten &&
+                 st.fs.pvToGrid >= kFlowGridActiveW;
+  st.pvAnsAkku = !ohneDaten && st.fs.pvToBattery >= kFlowActiveW;
+  st.akkuAnNetz = st.netzPfeile.akkuInsNetz && !ohneDaten &&
+                  st.fs.battToGrid >= kFlowGridActiveW;
+  st.netzAnAkku = st.netzPfeile.netzInsAkku && !ohneDaten &&
+                  st.fs.gridToBattery >= kFlowGridActiveW;
+  st.netzInsHaus = st.netzPfeile.netzInsHaus && !ohneDaten &&
+                   st.fs.gridToHouse >= kFlowGridActiveW;
+  st.hausInsNetz = st.netzPfeile.hausInsNetz && !ohneDaten &&
+                   st.fs.houseToGrid >= kFlowGridActiveW;
+  st.akkuInsHaus = !ohneDaten &&
+                   (st.fs.battToHouse >= kFlowActiveW ||
+                    st.fs.houseToBattery >= kFlowActiveW);
+  st.akkuLaedtGezeichnet = st.pvAnsAkku || st.netzAnAkku ||
+                           (st.akkuInsHaus && st.fs.houseToBattery > 0.0f);
+  st.akkuEntlaedtGezeichnet = st.akkuInsHaus && !st.akkuLaedtGezeichnet;
+  st.pvFliesst = s.haveData && st.fs.pvToHouse >= kFlowActiveW;
+  st.pvTraegt = st.pvFliesst || st.pvAnsNetz || st.pvAnsAkku || pvIstDieGanzeseite;
+  st.netzTraegt = st.netzInsHaus || st.hausInsNetz || st.pvAnsNetz ||
+                  st.akkuAnNetz || st.netzAnAkku;
+  st.hausTraegt = st.pvFliesst || st.fs.battToHouse >= kFlowActiveW ||
+                  st.fs.houseToBattery >= kFlowActiveW ||
+                  st.fs.gridToHouse >= kFlowGridActiveW;
+  // The three buttons under the diagram, from the same booleans the drawing
+  // uses. They are the same answers, so the page cannot say "Export" with no
+  // line or "Bezug" while the panels cover the house - MEASURED on the panel
+  // on 2026-10-19.
+  st.buttons = flowButtons(st.pvTraegt,
+                           ruleHouseW(s) <= ruleGenerationW(s),
+                           st.hausTraegt && ruleHouseW(s) >= kFlowActiveW,
+                           st.netzInsHaus, st.hausInsNetz,
+                           st.pvFliesst || st.akkuInsHaus,
+                           st.akkuLaedtGezeichnet, st.akkuEntlaedtGezeichnet);
+  return st;
 }
 
 // Where the ring's three sectors begin and end, and where their figures stand.

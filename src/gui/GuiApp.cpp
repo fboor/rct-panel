@@ -3323,41 +3323,26 @@ static void refreshCb(lv_timer_t *t) {
     float pBat = s.batW;
     float house = ruleHouseW(s);
     bool has = s.haveData;
-      // What goes where, once. The connectors and the ring both read it, so a
-      // connector and the sector beside it cannot disagree about the same power.
-      const FlowSplit fs = ruleFlowSplit(s);
-      // Which way the meter runs is decided once, in FlowLayout.h, from the meter's
-      // sign: a node cannot be a source and a sink at the same time.
-      const bool ohneDaten = !has;
-      const FlowNetzPfeile netzPfeile = flowNetzPfeile(!ohneDaten && s.gridExchangeW > 0.0f);
-      // The four ring sectors, each at the floor of the node it runs into or out of:
-      // the two that touch the grid ask the grid (30 W), the two that touch the battery
-      // ask the battery (10 W). Measured on 2026-10-11, where the battery's share of the
-      // grid line stood at 15 W: the lower right arc was lit, the grid node showed no
-      // figure - an arrow for a feed-in of two watts.
-      const bool pvAnsNetz = netzPfeile.pvInsNetz && !ohneDaten && fs.pvToGrid >= kFlowGridActiveW;
-      const bool pvAnsAkku = !ohneDaten && fs.pvToBattery >= kFlowActiveW;
-      const bool akkuAnNetz = netzPfeile.akkuInsNetz && !ohneDaten && fs.battToGrid >= kFlowGridActiveW;
-      const bool netzAnAkku = netzPfeile.netzInsAkku && !ohneDaten && fs.gridToBattery >= kFlowGridActiveW;
-      // The two directions of the grid spoke, decided HERE rather than inside the block
-      // that draws it: the buttons under the diagram need the same answers, and a second
-      // decision from the same meters is how the page came to say "Export" with no line
-      // (see flowButtons() in FlowLayout.h). The battery's line follows the same reason.
-      const bool netzInsHaus = netzPfeile.netzInsHaus && !ohneDaten &&
-                               fs.gridToHouse >= kFlowGridActiveW;
-      const bool hausInsNetz = netzPfeile.hausInsNetz && !ohneDaten &&
-                               fs.houseToGrid >= kFlowGridActiveW;
-      const bool akkuInsHaus = !ohneDaten &&
-                               (fs.battToHouse >= kFlowActiveW ||
-                                fs.houseToBattery >= kFlowActiveW);
-      // Which way the battery's line runs. The spoke itself is one line, lit for both
-      // directions, and the arrow is swapped by houseToBattery - so the button has to use
-      // the same rule. Lumping both directions into "the line carries something" is what
-      // made a battery that was CHARGING from the household say "Entladen"
-      // (MEASURED on the panel on 2026-10-19, house with generation, battery at -45 W).
-      const bool akkuLaedtGezeichnet = pvAnsAkku || netzAnAkku ||
-                                       (akkuInsHaus && fs.houseToBattery > 0.0f);
-      const bool akkuEntlaedtGezeichnet = akkuInsHaus && !akkuLaedtGezeichnet;
+      // What goes where, once - decided in flowState() (FlowLayout.h), so the
+      // connectors, the ring, the node numbers and the buttons below all read
+      // the same answers, and the web flow page reads them too. The names are
+      // the ones this block used before.
+      const FlowState flow = flowState(s, !s_layout.linkPv.visible);
+      const FlowSplit &fs = flow.fs;
+      const bool pvAnsNetz = flow.pvAnsNetz;
+      const bool pvAnsAkku = flow.pvAnsAkku;
+      const bool akkuAnNetz = flow.akkuAnNetz;
+      const bool netzAnAkku = flow.netzAnAkku;
+      const bool netzInsHaus = flow.netzInsHaus;
+      const bool hausInsNetz = flow.hausInsNetz;
+      const bool akkuInsHaus = flow.akkuInsHaus;
+      const bool akkuLaedtGezeichnet = flow.akkuLaedtGezeichnet;
+      const bool akkuEntlaedtGezeichnet = flow.akkuEntlaedtGezeichnet;
+      const bool pvFliesst = flow.pvFliesst;
+      const bool pvTraegt = flow.pvTraegt;
+      const bool netzTraegt = flow.netzTraegt;
+      const bool hausTraegt = flow.hausTraegt;
+      const FlowButtons &knoepfe = flow.buttons;
 
     // --- Grid ---
     // Island mode (grid outage): warning triangle on the connector. The flag
@@ -3405,7 +3390,6 @@ static void refreshCb(lv_timer_t *t) {
       // it: a meter reporting 158 W of feed-in while a battery takes 83 W and the
       // panels have 5 W over - the feed-in cannot charge the battery, so 78 W of it have
       // no source and the page showed "-83 W" at a battery nothing pointed at.
-      const bool netzTraegt = fliesst || exportGrid || pvAnsNetz || akkuAnNetz || netzAnAkku;
       if (fabsf(pTot) >= kFlowGridActiveW && netzTraegt) {
         setPower(ov.labels[OV_GRID_VAL], pTot);
         setTextColor(ov.labels[OV_GRID_VAL], FLOW_RED);
@@ -3468,13 +3452,13 @@ static void refreshCb(lv_timer_t *t) {
     // And it follows the ring: the panels that go only into the battery or only into
     // the meter light their sectors on their own, and a production with nothing of it
     // reaching the house still has to be named at the node that produces it.
-    const bool pvFliesst = has && fs.pvToHouse >= kFlowActiveW;
-    const bool pvIstDieGanzeseite = !s_layout.linkPv.visible;
     // What the node is asked, and what the number beside it: is anything being
-    // PRODUCED.
+    // PRODUCED. (pvFliesst and pvTraegt come from flowState() above; the
+    // one-node layout is named there and again here, where the colour of the
+    // number is decided.)
     const bool pvProduziert = has && pvTotal >= kFlowActiveW;
-    const bool pvArbeitet = pvProduziert || (pvIstDieGanzeseite && pvTotal >= kFlowActiveW);
-    const bool pvTraegt = pvFliesst || pvAnsNetz || pvAnsAkku || pvIstDieGanzeseite;
+    const bool pvArbeitet =
+        pvProduziert || (!s_layout.linkPv.visible && pvTotal >= kFlowActiveW);
     if (has && pvProduziert && pvTraegt) {
       setPower(ov.labels[OV_PV_VAL], pvTotal);
       setTextColor(ov.labels[OV_PV_VAL],
@@ -3568,16 +3552,8 @@ static void refreshCb(lv_timer_t *t) {
     // It is the same case as the three above it - measured, nothing happening - and now
     // says the same thing they do, which is nothing. What is left to say "the meter works"
     // is that its node and its three lines are drawn at all.
-    const bool hausTraegt = pvFliesst || fs.battToHouse >= kFlowActiveW ||
-                            fs.houseToBattery >= kFlowActiveW ||
-                            fs.gridToHouse >= kFlowGridActiveW;
-    // What the three buttons say, decided once from the booleans the drawing just used.
-    // They are the same answers, so the page cannot say "Export" with no line or "Bezug"
-    // while the panels cover the house - MEASURED on the panel on 2026-10-19.
-    const FlowButtons knoepfe =
-        flowButtons(pvTraegt, house <= pvTotal, hausTraegt && house >= kFlowActiveW,
-                    netzInsHaus, hausInsNetz, pvFliesst || akkuInsHaus,
-                    akkuLaedtGezeichnet, akkuEntlaedtGezeichnet);
+    // hausTraegt and the three buttons' answers (knoepfe) come from
+    // flowState() above, built from the same booleans this drawing uses.
     if (has && house >= kFlowActiveW && hausTraegt) {
       setPower(ov.labels[OV_HOUSE_VAL], house);
       setTextColor(ov.labels[OV_HOUSE_VAL], FLOW_RED);
