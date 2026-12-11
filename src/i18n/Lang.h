@@ -171,7 +171,6 @@ enum LangId : int {
   T_NOTE_NET_NEWER, // %s = the version on offer
   T_NOTE_NET_CURRENT,
   T_NOTE_NET_FAIL,
-  T_NOTE_NET_INSTALL,
   T_BTN_CHECKAGAIN,
 
   // --- web: the settings page (see handleSettingsPage) -----------------

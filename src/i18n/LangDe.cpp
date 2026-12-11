@@ -159,7 +159,6 @@ const char *const kLang[T_COUNT] = {
     "Eine neuere Version (%s) ist verf&uuml;gbar.",              // T_NOTE_NET_NEWER
     "Die installierte Version ist aktuell.",                    // T_NOTE_NET_CURRENT
     "Die Suche war nicht m&ouml;glich.",                        // T_NOTE_NET_FAIL
-    "Installieren &uuml;ber den Browser-Installer:",            // T_NOTE_NET_INSTALL
     "Erneut suchen",                                            // T_BTN_CHECKAGAIN
 
     // --- web: the settings page --------------------------------------------

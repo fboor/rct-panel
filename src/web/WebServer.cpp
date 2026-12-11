@@ -2437,10 +2437,6 @@ void handleUpdatePage() {
   b += F("<p><button class=\"btn gray\" id=\"netcheck\" type=\"button\">");
   b += tr(T_BTN_CHECKAGAIN);
   b += F("</button></p>");
-  b += F("<div class=\"note\">");
-  b += tr(T_NOTE_NET_INSTALL);
-  b += F(" <a href=\"https://fboor.github.io/rct-panel/install/\">"
-         "fboor.github.io/rct-panel/install/</a></div>");
   sendNavPage(tr(T_PAGE_UPDATE), "/update", b, nullptr, false, false, false,
               true);
 }
