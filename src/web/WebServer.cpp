@@ -948,12 +948,17 @@ static void handleApiFlow() {
 // every 10 s, the device poll interval. The panel's share is one handler and
 // a few hundred bytes per refresh; the drawing is the browser's.
 //
-// Geometry: a fixed viewBox the browser scales. The line ends stop at the
-// node circles, and every line also carries its forward direction in
-// data-x1..y2 - the script swaps the live ends for a reversed flow, so it
-// needs the reference direction somewhere the swap cannot reach. Nodes and
-// lines a device does not have (no house meter, no battery) go out hidden
-// and stay hidden: the same caps answer governs both.
+// Geometry: a fixed viewBox the browser scales, modelled on the panel's
+// ring - the house is the hub, PV, grid and battery stand on an ellipse
+// around it, the spokes to the hub are straight and the three outer ways
+// follow the ellipse. Every edge path carries its midpoint vertex, where
+// the chevron sits (marker-mid) as the panel's arrowhead sits on its
+// sector's middle, and both directions in data-f/data-r (an arc's sweep
+// flag flips with its direction, so swapping ends alone would not do).
+// Nodes and lines a device does not have (no house meter, no battery) go
+// out hidden and stay hidden: the same caps answer governs both. The node
+// labels are icons, drawn as SVG paths - the panel's glyphs live in its
+// own icon font, which a browser does not have.
 void handleFlow() {
   const DeviceState &s = deviceState();
   const FlowState st = flowState(s, false);
@@ -969,11 +974,12 @@ void handleFlow() {
                         showG && showB, showH && showG};
 
   String b;
-  b.reserve(2600);
+  b.reserve(3400);
   b += F("<style>"
          ".fl{width:100%;height:auto;display:block}"
          ".node{fill:#fff;stroke:#9aa5b1;stroke-width:1.5}"
-         ".nl{font-size:12px;fill:#5a6672;text-anchor:middle}"
+         ".ico{fill:none;stroke:#565656;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}"
+         ".icof{fill:#565656;stroke:none}"
          ".nv{font-size:13px;font-weight:600;fill:#1d2530;text-anchor:middle}"
          ".nvsm{font-size:11px}"
          ".pills{display:flex;gap:6px;margin-top:10px}"
@@ -983,38 +989,58 @@ void handleFlow() {
          ".pill.p2{background:#f48756;color:#fff}"
          ".pill.p3{background:#ca0c0f;color:#fff}"
          "</style>");
-  b += F("<div class=\"chart\"><svg class=\"fl\" viewBox=\"0 0 360 320\" role=\"img\">");
+  b += F("<div class=\"chart\"><svg class=\"fl\" viewBox=\"0 0 360 324\" role=\"img\">");
   b += F("<defs>");
+  // Open chevrons, not filled triangles: the panel's arrowheads are two
+  // strokes straddling the line, tip on it - same mark here, at the path's
+  // midpoint vertex (marker-mid), pointing along the flow.
   b += F("<marker id=\"mOn\" viewBox=\"0 0 10 10\" refX=\"8\" refY=\"5\" "
-         "markerUnits=\"userSpaceOnUse\" markerWidth=\"10\" markerHeight=\"10\" "
-         "orient=\"auto-start-reverse\"><path d=\"M0,0 L10,5 L0,10 z\" fill=\"#ca0c0f\"/></marker>");
+         "markerUnits=\"userSpaceOnUse\" markerWidth=\"11\" markerHeight=\"11\" "
+         "orient=\"auto\"><path d=\"M1.5,1 L8.5,5 L1.5,9\" fill=\"none\" stroke=\"#ca0c0f\" "
+         "stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></marker>");
   b += F("<marker id=\"mOff\" viewBox=\"0 0 10 10\" refX=\"8\" refY=\"5\" "
-         "markerUnits=\"userSpaceOnUse\" markerWidth=\"10\" markerHeight=\"10\" "
-         "orient=\"auto-start-reverse\"><path d=\"M0,0 L10,5 L0,10 z\" fill=\"#9aa5b1\"/></marker>");
+         "markerUnits=\"userSpaceOnUse\" markerWidth=\"11\" markerHeight=\"11\" "
+         "orient=\"auto\"><path d=\"M1.5,1 L8.5,5 L1.5,9\" fill=\"none\" stroke=\"#9aa5b1\" "
+         "stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></marker>");
   b += F("</defs>");
 
-  // The six edges, forward direction, order as flowEdgesWeb(): PV->Haus,
-  // PV->Netz, PV->Akku, Akku->Haus, Akku->Netz, Netz->Haus. Ends stop at
-  // the node circles (PV/Netz r=30, Haus r=34, Akku r=30).
-  static const int kE[6][4] = {
-      {88, 82, 153, 131},   // PV -> Haus
-      {94, 64, 266, 64},    // PV -> Netz
-      {79, 90, 165, 238},   // PV -> Akku
-      {180, 234, 180, 186}, // Akku -> Haus
-      {195, 238, 281, 90},  // Akku -> Netz
-      {272, 82, 207, 131},  // Netz -> Haus
+  // The ring itself, behind the sectors: the panel draws it whenever the
+  // house and the grid are there, so the diagram keeps its shape even when
+  // nothing is moving. The three outer edges below lie on it and colour
+  // their sector over it.
+  if (showH && showG) {
+    b += F("<ellipse cx=\"180\" cy=\"160\" rx=\"132\" ry=\"108\" fill=\"none\" "
+           "stroke=\"#ccd1d8\" stroke-width=\"1.5\"/>");
+  }
+
+  // The six edges, forward and reversed, order as flowEdgesWeb(): PV->Haus,
+  // PV->Netz, PV->Akku, Akku->Haus, Akku->Netz, Netz->Haus. Hub (180,160);
+  // the outer nodes stand on the ellipse rx=132, ry=108 at the panel's
+  // angles - PV (66,106), grid (294,106), battery (180,268) - so the outer
+  // ways are its arcs, halved at their middles for the chevron. Ends run to
+  // the node centres; the circles, drawn after, cover them.
+  static const char kF[6][64] = {
+      "M66,106 L123,133 L180,160",
+      "M66,106 A132,108 0,0,1 180,52 A132,108 0,0,1 294,106",
+      "M66,106 A132,108 0,0,0 66,214 A132,108 0,0,0 180,268",
+      "M180,268 L180,214 L180,160",
+      "M180,268 A132,108 0,0,0 294,214 A132,108 0,0,0 294,106",
+      "M294,106 L237,133 L180,160",
   };
-  char lb[256];
+  static const char kR[6][64] = {
+      "M180,160 L123,133 L66,106",
+      "M294,106 A132,108 0,0,0 180,52 A132,108 0,0,0 66,106",
+      "M180,268 A132,108 0,0,1 66,214 A132,108 0,0,1 66,106",
+      "M180,160 L180,214 L180,268",
+      "M294,106 A132,108 0,0,1 294,214 A132,108 0,0,1 180,268",
+      "M180,160 L237,133 L294,106",
+  };
+  char lb[384];
   for (int i = 0; i < 6; i++) {
-    const int x1 = edges[i][1] ? kE[i][2] : kE[i][0];
-    const int y1 = edges[i][1] ? kE[i][3] : kE[i][1];
-    const int x2 = edges[i][1] ? kE[i][0] : kE[i][2];
-    const int y2 = edges[i][1] ? kE[i][1] : kE[i][3];
     snprintf(lb, sizeof(lb),
-             "<line id=\"e%d\" x1=\"%d\" y1=\"%d\" x2=\"%d\" y2=\"%d\" "
-             "data-x1=\"%d\" data-y1=\"%d\" data-x2=\"%d\" data-y2=\"%d\" "
-             "stroke=\"%s\" stroke-width=\"2.5\" marker-end=\"url(#%s)\"%s/>",
-             i, x1, y1, x2, y2, kE[i][0], kE[i][1], kE[i][2], kE[i][3],
+             "<path id=\"e%d\" d=\"%s\" data-f=\"%s\" data-r=\"%s\" fill=\"none\" "
+             "stroke=\"%s\" stroke-width=\"2.5\" marker-mid=\"url(#%s)\"%s/>",
+             i, edges[i][1] ? kR[i] : kF[i], kF[i], kR[i],
              edges[i][0] ? "#ca0c0f" : "#9aa5b1",
              edges[i][0] ? "mOn" : "mOff",
              eshow[i] ? "" : " style=\"display:none\"");
@@ -1043,50 +1069,64 @@ void handleFlow() {
     return v;
   };
 
-  // PV - the node that always exists.
-  b += F("<g id=\"nPv\"><circle cx=\"64\" cy=\"64\" r=\"30\" class=\"node\"/>");
-  nodeText(nullptr, 64, 58, "nl", tr(T_CARD_PV));
-  nodeText("vPv", 64, 77, "nv", power(s.haveData, ruleGenerationW(s)));
+  // PV - the node that always exists: panel icon above, value below it.
+  b += F("<g id=\"nPv\"><circle cx=\"66\" cy=\"106\" r=\"30\" class=\"node\"/>");
+  b += F("<g class=\"ico\">"
+         "<circle cx=\"57\" cy=\"89\" r=\"3.5\"/>"
+         "<path d=\"M50,84 L52,86 M57,81 L57,84 M64,84 L62,86\"/>"
+         "<path d=\"M50,96 L82,96 L78,110 L54,110 Z M66,96 L66,110 "
+         "M58,96 L59.3,110 M74,96 L72.7,110 M52.3,103 L79.7,103 "
+         "M66,110 L66,114 M59,114 L73,114\"/>"
+         "</g>");
+  nodeText("vPv", 66, 128, "nv", power(s.haveData, ruleGenerationW(s)));
   b += F("</g>");
 
   // Grid, with the island mark beside it while the grid is gone.
   snprintf(lb, sizeof(lb),
-           "<g id=\"nGrid\"%s><circle cx=\"296\" cy=\"64\" r=\"30\" class=\"node\"/>",
+           "<g id=\"nGrid\"%s><circle cx=\"294\" cy=\"106\" r=\"30\" class=\"node\"/>",
            showG ? "" : " style=\"display:none\"");
   b += lb;
-  nodeText(nullptr, 296, 58, "nl", tr(T_CARD_GRID));
-  nodeText("vGrid", 296, 77, "nv", power(s.haveData && showG, s.gridExchangeW));
+  b += F("<g class=\"ico\"><path d=\"M282,86 L306,86 M282,86 L282,90 "
+         "M294,86 L294,90 M306,86 L306,90 M280,94 L308,94 M280,94 L280,97 "
+         "M294,94 L294,97 M308,94 L308,97 M290,86 L284,112 M298,86 L304,112 "
+         "M287,99 L301,105 M301,99 L287,105\"/></g>");
+  nodeText("vGrid", 294, 128, "nv", power(s.haveData && showG, s.gridExchangeW));
   b += F("</g>");
   const bool isl = s.islandMode && s.islandKnown && showG;
   snprintf(lb, sizeof(lb),
-           "<text id=\"isl\" x=\"330\" y=\"36\" font-size=\"16\" fill=\"#ca0c0f\" "
+           "<text id=\"isl\" x=\"330\" y=\"84\" font-size=\"16\" fill=\"#ca0c0f\" "
            "text-anchor=\"middle\"%s>&#9888;</text>",
            isl ? "" : " style=\"display:none\"");
   b += lb;
 
   // House - the hub.
   snprintf(lb, sizeof(lb),
-           "<g id=\"nHouse\"%s><circle cx=\"180\" cy=\"152\" r=\"34\" class=\"node\"/>",
+           "<g id=\"nHouse\"%s><circle cx=\"180\" cy=\"160\" r=\"34\" class=\"node\"/>",
            showH ? "" : " style=\"display:none\"");
   b += lb;
-  nodeText(nullptr, 180, 146, "nl", tr(T_CARD_LOAD));
-  nodeText("vHouse", 180, 166, "nv", power(s.haveData && showH, ruleHouseW(s)));
+  b += F("<path class=\"icof\" d=\"M180,138 L198,152 L194,152 L194,168 L186,168 "
+         "L186,158 L174,158 L174,168 L166,168 L166,152 L162,152 Z\"/>");
+  nodeText("vHouse", 180, 185, "nv", power(s.haveData && showH, ruleHouseW(s)));
   b += F("</g>");
 
-  // Battery: state of charge inside the node, power under it.
+  // Battery: icon and state of charge inside the node, power below it -
+  // the panel puts the power outside its circle too, for the same reason:
+  // icon, percent and watts are three rows, and the circle holds two.
   snprintf(lb, sizeof(lb),
-           "<g id=\"nBat\"%s><circle cx=\"180\" cy=\"264\" r=\"30\" class=\"node\"/>",
+           "<g id=\"nBat\"%s><circle cx=\"180\" cy=\"268\" r=\"30\" class=\"node\"/>",
            showB ? "" : " style=\"display:none\"");
   b += lb;
-  nodeText(nullptr, 180, 252, "nl", tr(T_CARD_BATTERY));
+  b += F("<g class=\"ico\"><rect x=\"166\" y=\"250\" width=\"26\" height=\"15\" rx=\"2\"/></g>");
+  b += F("<rect x=\"192\" y=\"254.5\" width=\"4\" height=\"6\" class=\"icof\"/>");
+  b += F("<rect x=\"169\" y=\"253\" width=\"17\" height=\"9\" class=\"icof\"/>");
   char soc[16];
   if (s.haveData && showB) {
     snprintf(soc, sizeof(soc), "%.0f %%", (double)s.socPct);
   } else {
     soc[0] = '\0';
   }
-  nodeText("vSoc", 180, 269, "nv", soc);
-  nodeText("vBat", 180, 285, "nv nvsm", power(s.haveData && showB, s.batW));
+  nodeText("vSoc", 180, 284, "nv", soc);
+  nodeText("vBat", 180, 314, "nvsm", power(s.haveData && showB, s.batW));
   b += F("</g>");
 
   b += F("</svg></div>");

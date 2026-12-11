@@ -1197,10 +1197,12 @@ if(document.readyState==='loading'){
 // the panel's decision (flowState in FlowLayout.h) - nothing here re-decides
 // a flow, so there is no second set of thresholds to keep straight.
 //
-// The six edges, in the order /api/fluss.json sends them. Each line in the
-// markup carries its forward direction in x1/y1/x2/y2; "reversed" swaps the
-// ends. 0: solar to house, 1: solar to grid, 2: solar to battery,
-// 3: battery to house, 4: battery to grid, 5: grid to house.
+// The six edges, in the order /api/fluss.json sends them. Each path in the
+// markup carries both directions (data-f forward, data-r reversed); the
+// spokes are straight, the three outer ways are arcs of the ring, and the
+// chevron sits at the path's middle vertex like the panel's. 0: solar to
+// house, 1: solar to grid, 2: solar to battery, 3: battery to house,
+// 4: battery to grid, 5: grid to house.
 static const char kFlowScript[] PROGMEM = R"(
 function rpFlowEl(id){return document.getElementById(id);}
 // A power like the panel writes it (fmtPower in NumFmt.h): whole watts below
@@ -1219,20 +1221,13 @@ function rpFlowLine(i,active,rev,show){
   if(!el){return;}
   el.style.display=show?'':'none';
   if(!show){return;}
-  // The forward direction rides in data-x1..y2: the server already ships the
-  // line pointing the way the power flows at page load, so the live
-  // attributes are the current direction, not the reference for swapping.
-  var x1=el.getAttribute('data-x1'),y1=el.getAttribute('data-y1');
-  var x2=el.getAttribute('data-x2'),y2=el.getAttribute('data-y2');
-  if(rev){
-    el.setAttribute('x1',x2);el.setAttribute('y1',y2);
-    el.setAttribute('x2',x1);el.setAttribute('y2',y1);
-  }else{
-    el.setAttribute('x1',x1);el.setAttribute('y1',y1);
-    el.setAttribute('x2',x2);el.setAttribute('y2',y2);
-  }
+  // Both directions ride in data-f/data-r: the server already ships the path
+  // pointing the way the power flows at page load, and an arc cannot be
+  // reversed by swapping ends alone (its sweep flag flips with it), so the
+  // reversed path is precomputed where the geometry is known.
+  el.setAttribute('d',rev?el.getAttribute('data-r'):el.getAttribute('data-f'));
   el.setAttribute('stroke',active?'#ca0c0f':'#9aa5b1');
-  el.setAttribute('marker-end','url(#'+(active?'mOn':'mOff')+')');
+  el.setAttribute('marker-mid','url(#'+(active?'mOn':'mOff')+')');
 }
 function rpFlowApply(j){
   if(!j||!j.e||!j.pills||!j.caps){return;}
