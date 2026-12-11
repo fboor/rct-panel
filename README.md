@@ -42,7 +42,7 @@ Updates can be installed through the local web interface easily.
 
 ## ChangeLog
 
-- **1.3**: Major web interface rework. Island status display i overview. Improved power management and status displays.
+- **1.3**: Major web interface rework. Island status display in overview. Improved power management and status displays.
 - **1.2**: More performance improvement: chart draw, display beam timing tuned. Island mode displayed in overview; battery status/balancing details improved; event log is kept on SD/card now; various UI/docs/build cleanups.
 - **1.1**: RCT device polling redesigned (behaves like the Android app now), lower load and fewer stalls (batch/loop tweaks, SD work off draw core), major GUI performance optimisations (project `-O2`, LVGL style/font cache and touch/refresh timing).
 - **1.0**: Inital release with support for two display modules, RCT Power inverters and OpenInverterGateway, binary images for English and German firmware images.
