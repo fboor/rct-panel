@@ -1176,6 +1176,14 @@ var rpRetryMs=5000;
       show();
     });
   }
+  // A page restored from the back/forward cache resumes its timers where
+  // they stopped; in the live view ask once right away instead of leaving
+  // the drawing from before the break standing until the next tick.
+  if(document.addEventListener){
+    document.addEventListener('pageshow',function(ev){
+      if(ev.persisted&&st.range==='live'){rpLoadChart(el)}
+    });
+  }
   var pv=document.getElementById('prev');
   var nx=document.getElementById('next');
   if(pv){pv.addEventListener('click',function(){step(-1)})}

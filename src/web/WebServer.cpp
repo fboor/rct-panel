@@ -791,6 +791,9 @@ void handleApiHistory() {
       },
       [&j](const char *s) { j += s; });
 
+  // The page asks every 5 s; the server library sends no cache headers of its
+  // own, so say it here: an answer that a cache may keep is a stale drawing.
+  s_server.sendHeader("Cache-Control", "no-store");
   s_server.send(200, "application/json; charset=utf-8", j);
 }
 
