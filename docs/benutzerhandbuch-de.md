@@ -700,11 +700,6 @@ Browser-Installers (etwa 1,5 kB) und vergleicht sie mit der eigenen Version.
 Ein Aufruf der Seite genügt; „Erneut suchen“ holt frisch. Installiert wird
 dann über den Browser-Installer oder wie oben über eine Build-Datei.
 
-> **Tipp:** Läuft ein Update schief, startet das Panel mit der bisherigen
-> Firmware weiter: Die neue Datei wird vor dem Start auf Vollständigkeit
-> geprüft, und der zweite Speicherbereich bleibt als Reserve unangetastet.
-> Ein fehlgeschlagenes Update macht das Gerät also nicht unbrauchbar.
-
 > **Hinweis:** Ist das Panel gerade nicht im Heimnetz (etwa weil das WLAN
 > umgestellt wurde), gibt es einen zweiten Weg: auf der Service-Seite „Setup
 > starten" antippen, mit dem WLAN `RCT-Panel` verbinden und dann

@@ -690,11 +690,6 @@ version list (about 1.5 kB) and compares it with its own version. Opening
 the page is enough; "Check again" fetches fresh. Installation then happens
 through the browser installer or, as above, from a build file.
 
-> **Tip:** If an update goes wrong, the panel continues with the previous
-> firmware: the new file is checked for completeness before the start,
-> and the second memory area remains untouched as a reserve.
-> A failed update does not make the device unusable.
-
 > **Note:** If the panel is not on the home network (e.g. because the Wi-Fi
 > was changed), there is a second way: on the service page, tap "Start
 > setup", connect to the Wi-Fi `RCT-Panel` and then
